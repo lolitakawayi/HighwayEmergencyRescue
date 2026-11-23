@@ -1,0 +1,97 @@
+/**
+ * 业务对象辅助函数（模型层）。
+ * 数据文件加载后得到的是普通 JSON 对象，这里提供构造、匹配等纯函数，
+ * 保持“数据对象”的语义清晰，且不依赖地图服务。
+ */
+import {
+  ACCIDENT_TYPES,
+  ACCIDENT_TYPE_NAMES,
+  SEVERITY_NAMES,
+} from './types.js';
+import { haversineMeters } from './geo.js';
+
+/**
+ * 随机生成一个事故场景对象（用于“随机生成事故”）。
+ * 随机点落在重庆高速公路走廊的经纬度范围内，类型/严重程度随机。
+ */
+export function buildRandomScenario() {
+  const types = Object.values(ACCIDENT_TYPES);
+  const type = types[Math.floor(Math.random() * types.length)];
+  const severity = 1 + Math.floor(Math.random() * 4);
+  // 重庆高速公路走廊大致范围
+  const lng = 106.45 + Math.random() * 0.3;
+  const lat = 29.4 + Math.random() * 0.35;
+  const highways = ['G50沪渝高速', 'G65包茂高速', 'G75兰海高速', 'G42沪蓉高速', '内环快速路'];
+  const injured = type === ACCIDENT_TYPES.minor ? 0 : 1 + Math.floor(Math.random() * 4);
+  const injuryType =
+    type === ACCIDENT_TYPES.hazmat ? 'hazmat' : type === ACCIDENT_TYPES.fire_trapped ? 'burn' : 'trauma';
+  const highway = highways[Math.floor(Math.random() * highways.length)];
+  const stake = `K${1000 + Math.floor(Math.random() * 500)}+${100 + Math.floor(Math.random() * 800)}`;
+
+  return {
+    id: `rand-${Date.now()}`,
+    name: `随机生成事故（${highway}）`,
+    type,
+    type_name: ACCIDENT_TYPE_NAMES[type],
+    severity,
+    severity_name: SEVERITY_NAMES[severity],
+    lng: Number(lng.toFixed(4)),
+    lat: Number(lat.toFixed(4)),
+    highway,
+    stake,
+    direction: Math.random() > 0.5 ? '上行' : '下行',
+    tunnel_bridge: type === ACCIDENT_TYPES.tunnel_bridge,
+    injured,
+    injury_type: injured > 0 ? injuryType : 'general',
+    concurrent: false,
+    note: '随机生成的仿真事故场景。',
+  };
+}
+
+/**
+ * 构造一个“地图选点”产生的事故场景对象。
+ * 位置由用户点击地图得到，类型/严重程度/受伤人数由界面控件提供。
+ */
+export function buildScenarioFromPoint({ lng, lat }, { type, severity, injured }) {
+  const injuryType =
+    type === ACCIDENT_TYPES.hazmat ? 'hazmat' : type === ACCIDENT_TYPES.fire_trapped ? 'burn' : 'trauma';
+  return {
+    id: `picked-${Date.now()}`,
+    name: '地图选点事故',
+    type,
+    type_name: ACCIDENT_TYPE_NAMES[type],
+    severity,
+    severity_name: SEVERITY_NAMES[severity],
+    lng,
+    lat,
+    highway: '地图选点（待标注）',
+    stake: '—',
+    direction: '—',
+    tunnel_bridge: type === ACCIDENT_TYPES.tunnel_bridge,
+    injured: injured > 0 ? injured : type === ACCIDENT_TYPES.minor ? 0 : 1,
+    injury_type: type === ACCIDENT_TYPES.minor ? 'general' : injuryType,
+    concurrent: false,
+    note: '通过地图选点指定的事故位置。',
+  };
+}
+
+/**
+ * 为伤员匹配可接收医院：
+ * 1. 优先选择医疗驻点关联的医院（linked_hospitals）中可接收该伤情者；
+ * 2. 否则在全部可接收医院中按到事故点的直线距离升序选择。
+ * 返回按优先级排序的候选医院数组。
+ */
+export function matchHospitals(scenario, hospitals, linkedIds = []) {
+  const injury = scenario.injury_type || 'general';
+  const capable = hospitals.filter((h) => (h.can_receive || []).includes(injury));
+  if (!capable.length) return hospitals.slice(0, 1); // 兜底：无匹配时返回第一家
+  const [lng, lat] = [scenario.lng, scenario.lat];
+  const linked = linkedIds
+    .map((id) => capable.find((h) => h.id === id))
+    .filter(Boolean)
+    .sort((a, b) => haversineMeters([a.lng, a.lat], [lng, lat]) - haversineMeters([b.lng, b.lat], [lng, lat]));
+  const rest = capable
+    .filter((h) => !linked.includes(h))
+    .sort((a, b) => haversineMeters([a.lng, a.lat], [lng, lat]) - haversineMeters([b.lng, b.lat], [lng, lat]));
+  return [...linked, ...rest];
+}

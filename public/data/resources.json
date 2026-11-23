@@ -1,0 +1,139 @@
+{
+  "coord_system": "GCJ-02",
+  "description": "救援资源驻点及可派出救援单元。坐标统一使用高德地图 GCJ-02 坐标系，字段含义见 docs/字段说明.md。",
+  "depots": [
+    {
+      "id": "traffic-01",
+      "name": "渝北交巡警执法站",
+      "type": "traffic",
+      "lng": 106.63,
+      "lat": 29.72,
+      "highway": "G65包茂高速",
+      "address": "渝北区双凤桥立交",
+      "units": [
+        { "id": "traffic-01-1", "name": "交巡警1号巡逻车", "equipment": "patrol_car" },
+        { "id": "traffic-01-2", "name": "交巡警2号巡逻车", "equipment": "patrol_car" }
+      ]
+    },
+    {
+      "id": "traffic-02",
+      "name": "巴南交巡警执法站",
+      "type": "traffic",
+      "lng": 106.54,
+      "lat": 29.4,
+      "highway": "G75兰海高速",
+      "address": "巴南区界石立交",
+      "units": [
+        { "id": "traffic-02-1", "name": "交巡警3号巡逻车", "equipment": "patrol_car" },
+        { "id": "traffic-02-2", "name": "交巡警4号巡逻车", "equipment": "patrol_car" }
+      ]
+    },
+    {
+      "id": "fire-01",
+      "name": "渝北消防救援站",
+      "type": "fire",
+      "lng": 106.6,
+      "lat": 29.68,
+      "highway": "G50沪渝高速",
+      "address": "渝北区两路街道",
+      "units": [
+        { "id": "fire-01-1", "name": "消防1号水罐车", "equipment": "fire_truck" },
+        { "id": "fire-01-2", "name": "消防2号水罐车", "equipment": "fire_truck" },
+        { "id": "fire-01-3", "name": "危化处置车", "equipment": "hazmat_truck" }
+      ]
+    },
+    {
+      "id": "fire-02",
+      "name": "南岸消防救援站",
+      "type": "fire",
+      "lng": 106.56,
+      "lat": 29.52,
+      "highway": "内环快速路",
+      "address": "南岸区茶园",
+      "units": [
+        { "id": "fire-02-1", "name": "消防3号水罐车", "equipment": "fire_truck" },
+        { "id": "fire-02-2", "name": "消防4号水罐车", "equipment": "fire_truck" }
+      ]
+    },
+    {
+      "id": "medical-01",
+      "name": "江北急救分中心",
+      "type": "medical",
+      "lng": 106.57,
+      "lat": 29.6,
+      "highway": "内环快速路",
+      "address": "江北区观音桥",
+      "linked_hospitals": ["hosp-01", "hosp-04"],
+      "units": [
+        { "id": "medical-01-1", "name": "急救1号救护车", "equipment": "ambulance" },
+        { "id": "medical-01-2", "name": "急救2号救护车", "equipment": "ambulance" }
+      ]
+    },
+    {
+      "id": "medical-02",
+      "name": "沙坪坝急救分中心",
+      "type": "medical",
+      "lng": 106.45,
+      "lat": 29.55,
+      "highway": "内环快速路",
+      "address": "沙坪坝区天星桥",
+      "linked_hospitals": ["hosp-03"],
+      "units": [
+        { "id": "medical-02-1", "name": "急救3号救护车", "equipment": "ambulance" },
+        { "id": "medical-02-2", "name": "急救4号救护车", "equipment": "ambulance" }
+      ]
+    },
+    {
+      "id": "towing-01",
+      "name": "渝北清障救援队",
+      "type": "towing",
+      "lng": 106.62,
+      "lat": 29.7,
+      "highway": "G50沪渝高速",
+      "address": "渝北区洛碛服务区",
+      "units": [
+        { "id": "towing-01-1", "name": "拖车1号", "equipment": "tow_truck" },
+        { "id": "towing-01-2", "name": "拖车2号", "equipment": "tow_truck" },
+        { "id": "towing-01-3", "name": "吊车1号", "equipment": "crane" }
+      ]
+    },
+    {
+      "id": "towing-02",
+      "name": "巴南清障救援队",
+      "type": "towing",
+      "lng": 106.55,
+      "lat": 29.42,
+      "highway": "G75兰海高速",
+      "address": "巴南区接龙服务区",
+      "units": [
+        { "id": "towing-02-1", "name": "拖车3号", "equipment": "tow_truck" },
+        { "id": "towing-02-2", "name": "吊车2号", "equipment": "crane" }
+      ]
+    },
+    {
+      "id": "maintenance-01",
+      "name": "九龙坡养护机电抢险队",
+      "type": "maintenance",
+      "lng": 106.51,
+      "lat": 29.49,
+      "highway": "内环快速路",
+      "address": "九龙坡区二郎",
+      "units": [
+        { "id": "maintenance-01-1", "name": "工程抢险车1号", "equipment": "engineering_vehicle" },
+        { "id": "maintenance-01-2", "name": "工程抢险车2号", "equipment": "engineering_vehicle" }
+      ]
+    },
+    {
+      "id": "maintenance-02",
+      "name": "南岸养护机电抢险队",
+      "type": "maintenance",
+      "lng": 106.57,
+      "lat": 29.5,
+      "highway": "内环快速路",
+      "address": "南岸区南山",
+      "units": [
+        { "id": "maintenance-02-1", "name": "工程抢险车3号", "equipment": "engineering_vehicle" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+# 依赖与构建产物
+node_modules/
+dist/
+
+# 本机真实密钥与本地配置（绝不进仓库）
+.env
+.env.local
+.env.*.local
+
+# 课程设计资料（任务书/模板/方案/报告，不随代码提交）
+程序设计综合实践1/
+
+# 临时提取/中间文件
+extracted.txt
+*.tmp
+
+# 日志
+*.log
+
+# 编辑器/IDE 个人配置（避免合并冲突；如需共享可在下方用 ! 单独放行）
+.vscode/
+.idea/
+*.iml
+.history/
+*.swp
+*.swo
+*~
+
+# 操作系统文件
+.DS_Store
+Thumbs.db
+Desktop.ini

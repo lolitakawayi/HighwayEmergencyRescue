@@ -1,0 +1,18 @@
+{
+  "name": "highway-emergency-rescue",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "重庆市高速公路交通事故多资源协同应急救援调度仿真系统",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "vite": "^5.4.8"
+  }
+}

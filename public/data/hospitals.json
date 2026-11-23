@@ -1,0 +1,72 @@
+{
+  "coord_system": "GCJ-02",
+  "description": "可接收伤员的医院信息，按救治能力分级。can_receive 为可接收的伤情类型：general(一般外伤)、burn(烧伤)、trauma(严重创伤)、hazmat(中毒/化学品伤害)。",
+  "hospitals": [
+    {
+      "id": "hosp-01",
+      "name": "重庆市急救医疗中心",
+      "lng": 106.56,
+      "lat": 29.55,
+      "level": "A",
+      "level_name": "三级甲等综合医院",
+      "trauma_center": true,
+      "can_receive": ["general", "burn", "trauma", "hazmat"],
+      "beds": 60
+    },
+    {
+      "id": "hosp-02",
+      "name": "重庆医科大学附属第一医院",
+      "lng": 106.55,
+      "lat": 29.56,
+      "level": "A",
+      "level_name": "三级甲等综合医院",
+      "trauma_center": true,
+      "can_receive": ["general", "burn", "trauma"],
+      "beds": 80
+    },
+    {
+      "id": "hosp-03",
+      "name": "陆军军医大学西南医院",
+      "lng": 106.44,
+      "lat": 29.54,
+      "level": "A",
+      "level_name": "三级甲等综合医院（烧伤中心）",
+      "trauma_center": true,
+      "can_receive": ["general", "burn", "trauma", "hazmat"],
+      "beds": 100
+    },
+    {
+      "id": "hosp-04",
+      "name": "重庆市人民医院",
+      "lng": 106.57,
+      "lat": 29.61,
+      "level": "B",
+      "level_name": "三级综合医院",
+      "trauma_center": false,
+      "can_receive": ["general", "trauma"],
+      "beds": 50
+    },
+    {
+      "id": "hosp-05",
+      "name": "巴南区人民医院",
+      "lng": 106.54,
+      "lat": 29.41,
+      "level": "B",
+      "level_name": "三级综合医院",
+      "trauma_center": false,
+      "can_receive": ["general", "trauma"],
+      "beds": 45
+    },
+    {
+      "id": "hosp-06",
+      "name": "九龙坡区中医院",
+      "lng": 106.51,
+      "lat": 29.5,
+      "level": "C",
+      "level_name": "二级医院",
+      "trauma_center": false,
+      "can_receive": ["general"],
+      "beds": 30
+    }
+  ]
+}

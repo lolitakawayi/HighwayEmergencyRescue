@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>重庆市高速公路交通事故多资源协同应急救援调度仿真系统</title>
+
+    <!--
+      高德地图安全密钥配置：必须在加载地图脚本之前设置。
+      %VITE_MAP_SECURITY_CODE% 与 %VITE_MAP_KEY% 由 Vite 在启动/构建时
+      从 .env 中的 VITE_MAP_SECURITY_CODE / VITE_MAP_KEY 替换。
+    -->
+    <script>
+      window._AMapSecurityConfig = {
+        securityJsCode: '%VITE_MAP_SECURITY_CODE%',
+      };
+    </script>
+
+    <!-- 高德地图 JS API 2.0（浏览器端），全局对象为 AMap -->
+    <script src="https://webapi.amap.com/maps?v=2.0&key=%VITE_MAP_KEY%"></script>
+  </head>
+
+  <body>
+    <header class="app-header">
+      <h1>重庆市高速公路交通事故多资源协同应急救援调度仿真系统</h1>
+      <span id="map-status" class="status-tag">地图初始化中…</span>
+    </header>
+
+    <main class="app-main">
+      <!-- 左侧控制面板 -->
+      <aside class="panel panel-left">
+        <section class="panel-section">
+          <h2>事故场景</h2>
+          <label class="field">
+            <span>预置场景</span>
+            <select id="scenario-select"></select>
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span>事故类型</span>
+              <select id="accident-type">
+                <option value="minor">一般故障/轻微碰撞</option>
+                <option value="fire_trapped">起火/人员被困</option>
+                <option value="hazmat">危化品泄漏</option>
+                <option value="tunnel_bridge">隧道/桥梁事故</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>严重程度</span>
+              <select id="accident-severity">
+                <option value="1">轻微</option>
+                <option value="2" selected>一般</option>
+                <option value="3">严重</option>
+                <option value="4">特别严重</option>
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            <span>受伤人数</span>
+            <input id="accident-injured" type="number" min="0" max="20" value="0" />
+          </label>
+          <div class="field-row">
+            <button id="random-btn" class="btn btn-secondary">随机生成事故</button>
+            <button id="pick-btn" class="btn btn-secondary">地图选点</button>
+          </div>
+          <div id="scenario-info" class="info-box"></div>
+        </section>
+
+        <section class="panel-section">
+          <h2>调度参数</h2>
+          <label class="field">
+            <span>路线策略</span>
+            <select id="route-policy">
+              <option value="time">时间优先</option>
+              <option value="distance">距离优先</option>
+              <option value="highway">高速优先</option>
+              <option value="congestion">避开拥堵</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>调度目标</span>
+            <select id="dispatch-goal">
+              <option value="keyArrival">最小化关键资源到达时间</option>
+              <option value="towingCompletion">最小化清障完成时间</option>
+              <option value="cost">最小化资源占用成本</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>调度算法</span>
+            <select id="algorithm">
+              <option value="greedy">贪心（最近优先）</option>
+              <option value="priority">优先级规则</option>
+            </select>
+          </label>
+          <label class="field field-check">
+            <input id="control-switch" type="checkbox" checked />
+            <span>启用交通管制影响（绕行/延误）</span>
+          </label>
+          <button id="run-btn" class="btn btn-primary">运行调度仿真</button>
+        </section>
+
+        <section class="panel-section">
+          <h2>对比分析</h2>
+          <label class="field">
+            <span>对比维度</span>
+            <select id="compare-dim">
+              <option value="policy">不同路线策略</option>
+              <option value="goal">不同调度目标</option>
+            </select>
+          </label>
+          <button id="compare-btn" class="btn btn-secondary">开始对比</button>
+        </section>
+
+        <section class="panel-section">
+          <h2>数据概览</h2>
+          <div id="data-summary" class="info-box"></div>
+        </section>
+      </aside>
+
+      <!-- 中间地图区域 -->
+      <section class="panel panel-map">
+        <div id="map"></div>
+        <div id="legend" class="legend"></div>
+      </section>
+
+      <!-- 右侧结果面板 -->
+      <aside class="panel panel-right">
+        <section class="panel-section">
+          <h2>调度指标</h2>
+          <div id="metrics" class="metrics-grid"></div>
+        </section>
+
+        <section class="panel-section">
+          <h2>救援时序推演</h2>
+          <div id="timeline" class="timeline"></div>
+        </section>
+
+        <section class="panel-section">
+          <h2>资源派出明细</h2>
+          <div id="assignments" class="assignments"></div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- 底部对比结果 -->
+    <section class="compare-bar" id="compare-bar" hidden>
+      <div class="compare-head">
+        <h2 id="compare-title">对比结果</h2>
+        <button id="compare-close" class="btn btn-secondary">关闭</button>
+      </div>
+      <div id="compare-table-wrap" class="compare-table-wrap"></div>
+    </section>
+
+    <div id="toast" class="toast" hidden></div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
