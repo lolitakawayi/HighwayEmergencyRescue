@@ -111,7 +111,13 @@ function loadDriving() {
     if (driving) return resolve(driving);
     if (!AMapRef) return reject(new Error('地图不可用'));
     AMapRef.plugin('AMap.Driving', () => {
-      driving = new AMapRef.Driving({});
+      // extensions: 'all' 必须在构造参数里指定，高德才会在 route.steps 中返回
+      // 每步折线点 path；若只在 search 传参，部分版本会忽略并导致拿不到坐标，
+      // 上层只能退化成两点直线。这里在构造层就固定开启。
+      driving = new AMapRef.Driving({
+        policy: AMapRef.DrivingPolicy.LEAST_TIME,
+        extensions: 'all',
+      });
       resolve(driving);
     });
     // 超时兜底
@@ -136,20 +142,66 @@ function loadGeocoder() {
   });
 }
 
+/**
+ * 把高德的坐标点统一为 [lng, lat]。
+ * 不同接口返回的坐标点可能是 LngLat 实例（getLng/getLat），也可能是
+ * { lng, lat } 普通对象，这里兼容两种形态，避免个别步骤丢点。
+ */
+function toCoord(p) {
+  if (!p) return null;
+  if (typeof p.getLng === 'function' && typeof p.getLat === 'function') {
+    return [p.getLng(), p.getLat()];
+  }
+  const lng = typeof p.lng === 'number' ? p.lng : p[0];
+  const lat = typeof p.lat === 'number' ? p.lat : p[1];
+  if (typeof lng === 'number' && typeof lat === 'number') return [lng, lat];
+  return null;
+}
+
 /** 把高德返回的一条路线归一化为组内统一格式 */
 function normalizeRoute(route) {
   const path = [];
-  if (route.steps) {
+  if (route && Array.isArray(route.steps)) {
     for (const s of route.steps) {
-      if (s.path) for (const p of s.path) path.push([p.lng, p.lat]);
+      if (!s) continue;
+      // 优先使用步骤自带的折线点 path（extensions: 'all' 时返回）
+      if (Array.isArray(s.path) && s.path.length) {
+        for (const p of s.path) {
+          const c = toCoord(p);
+          if (c) path.push(c);
+        }
+        continue;
+      }
+      // 个别步骤未返回 path 时，用“步骤起点→步骤终点”重建，避免整段丢失
+      const start = s.start_location ? toCoord(s.start_location) : null;
+      const end = s.end_location ? toCoord(s.end_location) : null;
+      if (start && path.length && path[path.length - 1][0] !== start[0] && path[path.length - 1][1] !== start[1]) {
+        path.push(start);
+      } else if (start && !path.length) {
+        path.push(start);
+      }
+      if (end) path.push(end);
     }
   }
+
+  // 注意：这里不再用“路线起终点”兜底拼一条两点直线——那种退化结果会被误画成
+  // 跨越地图的长直线。拿不到折线时返回空数组，交由 queryRoutes 重试或估算兜底。
   return {
     distance_m: route.distance,
     duration_s: route.time,
     pathPoints: path,
     cost: route.distance, // 成本以距离为代理（供自研评分使用）
   };
+}
+
+/** 判断一条归一化路线是否含可用折线（至少两个真实步骤点） */
+function hasUsablePath(route) {
+  return !!route && Array.isArray(route.pathPoints) && route.pathPoints.length >= 2;
+}
+
+/** 暂停指定毫秒 */
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
 }
 
 // ---------------- 对外服务 ----------------
@@ -253,26 +305,27 @@ export const mapService = {
 
     for (const a of plan.assignments) {
       const color = RESOURCE_COLORS[a.request.type] || '#999999';
-      const path =
-        a.route && a.route.pathPoints && a.route.pathPoints.length
-          ? a.route.pathPoints
-          : [
-              [a.depot.lng, a.depot.lat],
-              [s.lng, s.lat],
-            ];
-      const poly = new AMapRef.Polyline({
-        path,
-        strokeColor: color,
-        strokeWeight: 3,
-        strokeOpacity: 0.85,
-        strokeStyle: 'solid',
-      });
-      poly.setMap(map);
-      dynamicLayer.push(poly);
       fitPoints.push([a.depot.lng, a.depot.lat]);
 
+      // 只有拿到至少两个有效折线点才画路线。实时算路异常、拿不到沿路折线时，
+      // 不再退化为“驻点—事故点”两点直线，避免误导为实际道路。
+      const path = a.route && Array.isArray(a.route.pathPoints) ? a.route.pathPoints : [];
+      if (path.length >= 2) {
+        // 估算兜底路线本身是直线，用虚线 + 低透明度与真实沿路路线区分
+        const isEstimate = a.routeSource === 'estimate';
+        const poly = new AMapRef.Polyline({
+          path,
+          strokeColor: color,
+          strokeWeight: 3,
+          strokeOpacity: isEstimate ? 0.5 : 0.85,
+          strokeStyle: isEstimate ? 'dashed' : 'solid',
+        });
+        poly.setMap(map);
+        dynamicLayer.push(poly);
+      }
+
       // 伤员转运路线（虚线）
-      if (a.transfer && a.transfer.route && a.transfer.route.pathPoints.length) {
+      if (a.transfer && a.transfer.route && Array.isArray(a.transfer.route.pathPoints) && a.transfer.route.pathPoints.length >= 2) {
         const tpoly = new AMapRef.Polyline({
           path: a.transfer.route.pathPoints,
           strokeColor: color,
@@ -331,27 +384,56 @@ export const mapService = {
 
     try {
       const d = await loadDriving();
-      const amapPolicy = AMapRef.DrivingPolicy[POLICY_MAP[policy]];
-      const res = await new Promise((resolve) => {
-        d.search(
-          from,
-          to,
-          {
-            policy: amapPolicy,
-            waypoints: wpts.length ? waypoints.map((p) => new AMapRef.LngLat(p[0], p[1])) : undefined,
-          },
-          (status, result) => resolve({ status, result })
-        );
-      });
+      // policy 常量异常时退回“时间最短”，避免因策略失效导致算路失败
+      const amapPolicy =
+        AMapRef.DrivingPolicy[POLICY_MAP[policy]] || AMapRef.DrivingPolicy.LEAST_TIME;
+      const amapWpts = wpts.length
+        ? waypoints.map((p) => new AMapRef.LngLat(p[0], p[1]))
+        : undefined;
 
-      if (res.status === 'complete' && res.result && res.result.routes && res.result.routes.length) {
-        const alternatives = res.result.routes.map(normalizeRoute);
+      // extensions: 'all' 才会在 route.steps 中返回每步折线点 path，
+      // 否则拿不到坐标，上层只能退化成两点直线。
+      const search = (wp) =>
+        new Promise((resolve) => {
+          const opts = { policy: amapPolicy, extensions: 'all' };
+          if (wp && wp.length) opts.waypoints = wp;
+          d.search(from, to, opts, (status, result) => resolve({ status, result }));
+        });
+
+      // 关键点：插件刚加载完的第一次请求，有时会返回“只有起终点、无折线”的
+      // 退化结果。这里做“带校验的重试”——只要拿不到可用折线就重试，绝不把
+      // 退化结果缓存或画成跨越地图的长直线。
+      const tries = [
+        amapWpts && amapWpts.length ? amapWpts : undefined, // 有途经点先带途经点
+        undefined,
+        undefined,
+      ];
+      let alternatives = null;
+      let lastStatus = '';
+      for (let i = 0; i < tries.length; i++) {
+        const res = await search(tries[i]);
+        lastStatus = res.status;
+        if (res.status === 'complete' && res.result && res.result.routes && res.result.routes.length) {
+          const alts = res.result.routes.map(normalizeRoute);
+          if (alts.some(hasUsablePath)) {
+            alternatives = alts;
+            break;
+          }
+        }
+        if (i < tries.length - 1) await sleep(500);
+      }
+
+      if (alternatives) {
         const out = { source: 'live', reason: '', alternatives, policy };
         routeCache.set(key, out);
         return out;
       }
+
       const fb = estimateRoutes(from, to);
-      fb.reason = '地图返回异常，使用估算兜底';
+      fb.reason =
+        lastStatus && lastStatus !== 'complete'
+          ? `地图返回异常(${lastStatus})，使用估算兜底`
+          : '地图未返回有效折线，使用估算兜底';
       return fb;
     } catch (e) {
       const fb = estimateRoutes(from, to);

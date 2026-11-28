@@ -33,6 +33,16 @@ async function runWithConcurrency(tasks, limit = 3) {
   return results;
 }
 
+// 交通管制绕行示意参数：绕行点偏离事故点约 2~3 公里，去程加回程合计多绕约
+// 5 公里，按救援车辆在高速上的平均速度 40 km/h 估算，约增加 8 分钟绕行耗时。
+const DETOUR_KM = 5;
+const DETOUR_SPEED_KMH = 40;
+
+/** 估算交通管制绕行的额外耗时（分钟） */
+function estimateControlDelayMin() {
+  return Math.round((DETOUR_KM / DETOUR_SPEED_KMH) * 60);
+}
+
 /**
  * 执行一次完整调度。
  * @param {object} p
@@ -63,28 +73,28 @@ export async function runScheduler({
   const hospitalCandidates = matchHospitals(scenario, hospitals, medicalLinked);
 
   const accident = [scenario.lng, scenario.lat];
-  // 交通管制绕行点：以事故点偏移得到的示意绕行区（仅用于演示绕行影响）
-  const detourPoint = control ? [scenario.lng + 0.02, scenario.lat - 0.015] : null;
 
   const tasks = assignments.map((a) => async () => {
     if (!a.depot) return a; // 无可用资源，保留为空
 
     const from = [a.depot.lng, a.depot.lat];
     const isTraffic = a.request.type === 'traffic';
-    const waypoints = detourPoint && !isTraffic ? [detourPoint] : [];
 
-    const routeRes = await mapService.queryRoutes(from, accident, { policy: routePolicy, waypoints });
+    // 交通管制绕行：不再用“事故点偏移得到的示意点”当途经点算路——该点通常
+    // 不在道路上，会导致地图服务算路失败或返回直线，从而画出两点长直线。
+    // 改为先计算正常沿道路的路线，再叠加一段示意性绕行耗时体现管制影响。
+    const affectedByControl = control && !isTraffic;
+
+    const routeRes = await mapService.queryRoutes(from, accident, { policy: routePolicy });
     a.route = pickBest(routeRes.alternatives, routePolicy);
     a.routeSource = routeRes.source;
     a.routeReason = routeRes.reason;
 
-    // 量化交通管制影响：与不绕行方案比较
-    if (waypoints.length) {
-      const baseRes = await mapService.queryRoutes(from, accident, { policy: routePolicy, waypoints: [] });
-      const base = pickBest(baseRes.alternatives, routePolicy);
-      if (a.route && base) {
-        a.controlDelayMin = Math.max(0, Math.round((a.route.duration_s - base.duration_s) / 60));
-      }
+    if (affectedByControl && a.route) {
+      const detourMin = estimateControlDelayMin();
+      a.controlDelayMin = detourMin;
+      a.route.duration_s += detourMin * 60;
+      a.route.distance_m += Math.round(DETOUR_KM * 1000);
     }
 
     // 医疗资源：规划伤员转运路线（事故点 → 医院）
