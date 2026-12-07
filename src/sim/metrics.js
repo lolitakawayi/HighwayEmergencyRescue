@@ -52,6 +52,12 @@ export function computeMetrics(plan) {
   const dispatched = plan.assignments.filter((a) => a.depot).length;
   const unmet = plan.assignments.filter((a) => !a.depot).length;
 
+  // 管制影响量化：绕行延误 + 等待交巡警建立管制的延误，取最大值，
+  // 用于直观展示“救援占道/封路使某资源到达晚了多久”。
+  const controlDelayMin = plan.assignments
+    .filter((a) => a.depot)
+    .reduce((m, a) => Math.max(m, (a.controlDelayMin || 0) + (a.entryWaitMin || 0)), 0);
+
   return {
     keyArrivalMin,
     towingCompletionMin,
@@ -60,6 +66,7 @@ export function computeMetrics(plan) {
     totalMin,
     dispatched,
     unmet,
+    controlDelayMin,
     mapSource: plan.mapSource,
   };
 }

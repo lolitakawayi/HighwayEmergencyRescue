@@ -83,15 +83,27 @@ export function buildScenarioFromPoint({ lng, lat }, { type, severity, injured }
  */
 export function matchHospitals(scenario, hospitals, linkedIds = []) {
   const injury = scenario.injury_type || 'general';
+  // 健康与救治约束：先按伤情 can_receive 过滤，只保留“能接收该伤情”的医院
   const capable = hospitals.filter((h) => (h.can_receive || []).includes(injury));
   if (!capable.length) return hospitals.slice(0, 1); // 兜底：无匹配时返回第一家
   const [lng, lat] = [scenario.lng, scenario.lat];
+
+  // 在“可接收”的前提下排序：创伤中心资质优先 → 可用床位多者优先 → 距离升序
+  const byCapability = (a, b) => {
+    const ta = a.trauma_center ? 0 : 1;
+    const tb = b.trauma_center ? 0 : 1;
+    if (ta !== tb) return ta - tb;
+    if ((b.beds || 0) !== (a.beds || 0)) return (b.beds || 0) - (a.beds || 0);
+    return (
+      haversineMeters([a.lng, a.lat], [lng, lat]) -
+      haversineMeters([b.lng, b.lat], [lng, lat])
+    );
+  };
+
   const linked = linkedIds
     .map((id) => capable.find((h) => h.id === id))
     .filter(Boolean)
-    .sort((a, b) => haversineMeters([a.lng, a.lat], [lng, lat]) - haversineMeters([b.lng, b.lat], [lng, lat]));
-  const rest = capable
-    .filter((h) => !linked.includes(h))
-    .sort((a, b) => haversineMeters([a.lng, a.lat], [lng, lat]) - haversineMeters([b.lng, b.lat], [lng, lat]));
+    .sort(byCapability);
+  const rest = capable.filter((h) => !linked.includes(h)).sort(byCapability);
   return [...linked, ...rest];
 }

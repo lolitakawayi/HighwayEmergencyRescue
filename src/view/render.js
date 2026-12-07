@@ -7,6 +7,7 @@ import {
   RESOURCE_TYPE_NAMES,
   EQUIPMENT_NAMES,
   ACCIDENT_TYPE_NAMES,
+  ACCIDENT_TYPE_REQUIREMENTS,
   SEVERITY_NAMES,
   PREP_TIME_MIN,
   HOSPITAL_COLOR,
@@ -93,11 +94,13 @@ export function renderScenarioInfo(scenario) {
     $('scenario-info').textContent = '尚未选择事故场景。';
     return;
   }
+  const req = ACCIDENT_TYPE_REQUIREMENTS[scenario.type];
   const lines = [
     `类型：${ACCIDENT_TYPE_NAMES[scenario.type] || scenario.type_name}`,
     `严重程度：${SEVERITY_NAMES[scenario.severity] || scenario.severity_name}`,
     `位置：${scenario.highway} ${scenario.stake || ''}${scenario.tunnel_bridge ? '（隧道/桥梁）' : ''}`,
     `受伤人数：${scenario.injured}`,
+    req ? `处置要求：${req}` : '',
     scenario.concurrent ? '（并发事故，资源需求加倍）' : '',
   ];
   $('scenario-info').textContent = lines.filter(Boolean).join('\n');
@@ -113,6 +116,7 @@ export function renderMetrics(metrics) {
     { label: '总救援时长', value: fmtMin(metrics.totalMin) },
     { label: '派出单元数', value: `${metrics.dispatched} 个` },
     { label: '资源占用成本', value: `${metrics.cost}` },
+    { label: '最大管制延误', value: fmtMin(metrics.controlDelayMin) },
     { label: '未满足需求', value: `${metrics.unmet}` },
     { label: '路径数据来源', value: metrics.mapSource === 'live' ? '实时' : '估算', small: true },
   ];
@@ -172,6 +176,7 @@ export function renderAssignments(assignments) {
       const notes = [];
       if (a.request.equipment === 'crane') notes.push('吊车');
       if (a.controlDelayMin > 0) notes.push(`管制绕行 +${a.controlDelayMin} 分`);
+      if (a.entryWaitMin > 0) notes.push(`等待管制 +${a.entryWaitMin} 分`);
       if (a.transfer) notes.push(`转运→${a.transfer.hospital.name}`);
       if (a.routeSource !== 'live') notes.push('估算');
       return (

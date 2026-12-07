@@ -134,6 +134,32 @@
       "units": [
         { "id": "maintenance-02-1", "name": "工程抢险车3号", "equipment": "engineering_vehicle" }
       ]
+    },
+    {
+      "id": "environment-01",
+      "name": "市环境应急监测中心",
+      "type": "environment",
+      "lng": 106.53,
+      "lat": 29.57,
+      "highway": "内环快速路",
+      "address": "南岸区环境应急基地",
+      "units": [
+        { "id": "environment-01-1", "name": "环境监测车1号", "equipment": "monitor_vehicle" },
+        { "id": "environment-01-2", "name": "洗消处置车1号", "equipment": "decon_vehicle" }
+      ]
+    },
+    {
+      "id": "environment-02",
+      "name": "渝北环境应急基地",
+      "type": "environment",
+      "lng": 106.6,
+      "lat": 29.66,
+      "highway": "G50沪渝高速",
+      "address": "渝北区空港",
+      "units": [
+        { "id": "environment-02-1", "name": "环境监测车2号", "equipment": "monitor_vehicle" },
+        { "id": "environment-02-2", "name": "洗消处置车2号", "equipment": "decon_vehicle" }
+      ]
     }
   ]
 }

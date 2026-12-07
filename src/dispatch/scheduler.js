@@ -9,6 +9,7 @@ import { deriveRequirements } from './requirement.js';
 import { selectUnits } from './unitSelector.js';
 import { matchHospitals } from '../model/entities.js';
 import { mapService } from '../map/mapAdapter.js';
+import { PREP_TIME_MIN } from '../model/types.js';
 
 /** 在若干备选方案中按策略挑出最优的一条（自研择优，替代依赖地图自带排序） */
 function pickBest(alternatives, policy) {
@@ -41,6 +42,18 @@ const DETOUR_SPEED_KMH = 40;
 /** 估算交通管制绕行的额外耗时（分钟） */
 function estimateControlDelayMin() {
   return Math.round((DETOUR_KM / DETOUR_SPEED_KMH) * 60);
+}
+
+// 交巡警到场后完成交通管制、打开“允许进入作业区”开关所需的时间（分钟）。
+// 与 timeline.js 中“交巡警开始实施交通管制”的时间口径保持一致。
+const CONTROL_SETUP_MIN = 1;
+
+/** 计算交巡警最早到达时刻（分钟）；无可用交巡警资源时返回 -1 */
+function earliestTrafficArrivalMin(assignments) {
+  const times = assignments
+    .filter((a) => a.depot && a.request.type === 'traffic' && a.route)
+    .map((a) => (PREP_TIME_MIN.traffic || 0) + a.route.duration_s / 60);
+  return times.length ? Math.min(...times) : -1;
 }
 
 /**
@@ -109,6 +122,24 @@ export async function runScheduler({
   });
 
   await runWithConcurrency(tasks, 3);
+
+  // 安全约束（硬性规则，不依赖“管制绕行”开关）：现场遵循“先期管控、后进入
+  // 作业”。交巡警必须先到场并完成交通管制后，其余资源才被允许进入作业区。
+  // 因此凡早于“管制就绪时刻”到达的非交巡警资源，均需在作业区外等待，
+  // 等待时长计入其到达时间，并单独量化“等待管制 +X 分钟”。
+  const trafficArrivalMin = earliestTrafficArrivalMin(assignments);
+  if (trafficArrivalMin >= 0) {
+    const controlReadyMin = trafficArrivalMin + CONTROL_SETUP_MIN;
+    for (const a of assignments) {
+      if (!a.depot || !a.route || a.request.type === 'traffic') continue;
+      const ownArriveMin = (PREP_TIME_MIN[a.request.type] || 0) + a.route.duration_s / 60;
+      if (ownArriveMin < controlReadyMin) {
+        const waitMin = controlReadyMin - ownArriveMin;
+        a.entryWaitMin = Math.round(waitMin * 10) / 10;
+        a.route.duration_s += waitMin * 60;
+      }
+    }
+  }
 
   const mapSource = assignments.some((a) => a.routeSource === 'live') ? 'live' : 'estimate';
 
