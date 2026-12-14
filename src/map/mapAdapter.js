@@ -251,6 +251,7 @@ function drawRoutePolyline(path, color, { dashed = false } = {}) {
     strokeStyle: dashed ? 'dashed' : 'solid',
     lineJoin: 'round',
     lineCap: 'round',
+    showDir: true, // 沿路径绘制方向箭头，指示救援单元行进方向
     zIndex: routeZ++,
   });
   line.setMap(map);
