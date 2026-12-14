@@ -63,7 +63,8 @@ export function renderLegend() {
   }
   items.push(`<div><span class="dot" style="background:${HOSPITAL_COLOR}"></span>医院</div>`);
   items.push(`<div><span class="dot" style="background:${ACCIDENT_COLOR}"></span>事故点</div>`);
-  items.push(`<div><span class="line" style="background:#1e6fd9"></span>救援路径 / <span class="line" style="background:#999;border-top:2px dashed #999"></span>转运路线</div>`);
+  items.push(`<div><span class="line" style="background:#1e6fd9;box-shadow:0 0 0 2px #0f172a"></span>救援路径（实线）</div>`);
+  items.push(`<div><span class="line" style="background:#999;border-top:2px dashed #999"></span>转运 / 估算路径（虚线）</div>`);
   $('legend').innerHTML = items.join('');
 }
 
@@ -195,6 +196,30 @@ export function renderAssignments(assignments) {
     `<table class="assign-table"><thead><tr>` +
     `<th>类型</th><th>单元</th><th>驻点</th><th>距离</th><th>到达</th><th>备注</th>` +
     `</tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+// ---------- 调度指挥台（分阶段流程） ----------
+
+export function renderDispatchSteps(stages, currentIndex) {
+  $('dispatch-steps').innerHTML = stages
+    .map((s, i) => {
+      const cls = i < currentIndex ? 'done' : i === currentIndex ? 'active' : '';
+      return `<span class="dispatch-step ${cls}">${s.title}</span>`;
+    })
+    .join('');
+}
+
+export function renderDispatchMessage(stage) {
+  $('dispatch-message').textContent = stage.message;
+  $('dispatch-confirm-btn').textContent = stage.confirmText;
+  $('dispatch-confirm-btn').disabled = false;
+}
+
+export function resetDispatchConsole() {
+  $('dispatch-steps').innerHTML = '';
+  $('dispatch-message').textContent = '点击左侧「运行调度仿真」开始指挥调度。';
+  $('dispatch-confirm-btn').textContent = '等待启动';
+  $('dispatch-confirm-btn').disabled = true;
 }
 
 // ---------- 对比结果 ----------

@@ -8,6 +8,7 @@ import './styles.css';
 import { loadAllData } from './data/dataLoader.js';
 import { mapService } from './map/mapAdapter.js';
 import { runScheduler } from './dispatch/scheduler.js';
+import { buildDispatchFlow } from './dispatch/flow.js';
 import { computeMetrics } from './sim/metrics.js';
 import { buildTimeline } from './sim/timeline.js';
 import { buildRandomScenario, buildScenarioFromPoint } from './model/entities.js';
@@ -24,6 +25,9 @@ import {
   hideCompare,
   showToast,
   fmtMin,
+  renderDispatchSteps,
+  renderDispatchMessage,
+  resetDispatchConsole,
 } from './view/render.js';
 import { ACCIDENT_TYPE_NAMES, SEVERITY_NAMES } from './model/types.js';
 
@@ -32,6 +36,8 @@ const $ = (id) => document.getElementById(id);
 let data = null;
 let currentScenario = null;
 let picking = false;
+let dispatchFlow = null; // 当前分阶段调度流程状态 { stages, split, assessment, currentIndex }
+let dispatchDone = false; // 本次调度流程是否已跑完（跑完才允许对比）
 
 // ---------- 读取界面控件 ----------
 
@@ -91,9 +97,16 @@ function setScenario(scenario, { syncControls = true } = {}) {
   if (scenario.id) sel.value = scenario.id;
   renderScenarioInfo(scenario);
   mapService.clearDynamic();
+  // 切换场景后重置调度流程与对比入口：必须先完整跑完一次调度才能对比
+  dispatchFlow = null;
+  dispatchDone = false;
+  resetDispatchConsole();
+  $('run-btn').disabled = false;
+  $('compare-btn').disabled = true;
+  $('compare-btn').title = '请先完成一次调度仿真';
 }
 
-// ---------- 运行单次调度 ----------
+// ---------- 运行单次调度（分阶段指挥流程） ----------
 
 async function runCurrent() {
   if (!currentScenario || !data) {
@@ -103,7 +116,14 @@ async function runCurrent() {
   const scenario = getEffectiveScenario();
   const c = readControls();
   $('run-btn').disabled = true;
+  $('compare-btn').disabled = true;
+  $('compare-btn').title = '调度进行中，完成后可对比';
+  dispatchDone = false;
+  resetDispatchConsole();
+  showToast('指挥中心受理报警，正在生成调度方案…');
   try {
+    // 先生成完整调度计划（先行部队与增援同源，保证最终指标与时序一致），
+    // 再按“接警受理 → 先行部队出动 → 现场评估 → 增援与转运 → 处置完成”逐段呈现。
     const plan = await runScheduler({
       scenario,
       depots: data.depots,
@@ -113,22 +133,80 @@ async function runCurrent() {
       goal: c.goal,
       control: c.control,
     });
-    renderMetrics(computeMetrics(plan));
-    renderTimeline(buildTimeline(plan));
-    renderAssignments(plan.assignments);
-    // 地图渲染失败不应影响调度结果展示，单独捕获，避免误报“调度失败”
-    try {
-      mapService.renderPlan(plan);
-    } catch (e) {
-      console.error(e);
-      showToast('调度已完成，但地图渲染异常：' + e.message);
-    }
+    dispatchFlow = buildDispatchFlow(scenario, plan);
+    dispatchFlow.currentIndex = -1;
+    enterDispatchStage(0);
   } catch (e) {
     console.error(e);
     showToast('调度失败：' + e.message);
-  } finally {
     $('run-btn').disabled = false;
+    resetDispatchConsole();
   }
+}
+
+/** 进入某个调度阶段：渲染步骤、指挥文案，并按阶段刷新地图 */
+function enterDispatchStage(index) {
+  const flow = dispatchFlow;
+  if (!flow || index >= flow.stages.length) return;
+  const stage = flow.stages[index];
+  flow.currentIndex = index;
+  renderDispatchSteps(flow.stages, index);
+  renderDispatchMessage(stage);
+  renderStageMap(stage);
+}
+
+/** 依据阶段的地图模式绘制相应图层（事故点/先行部队/完整计划） */
+function renderStageMap(stage) {
+  const { plan, split } = dispatchFlow;
+  const scenario = plan.scenario;
+  try {
+    if (stage.mapMode === 'accident') {
+      mapService.renderPlan({ scenario, assignments: [] });
+    } else if (stage.mapMode === 'vanguard') {
+      // 先行部队阶段只画“事故点 + 先行部队路线”，暂不画转运路线
+      mapService.renderPlan({
+        scenario,
+        assignments: split.vanguard.map((a) => ({ ...a, transfer: null })),
+      });
+    } else {
+      mapService.renderPlan(plan);
+    }
+  } catch (e) {
+    console.error(e);
+    showToast('地图渲染异常：' + e.message);
+  }
+}
+
+/** 用户点击“确认”后进入下一阶段；跑完则生成最终调度结果 */
+function onDispatchConfirm() {
+  const flow = dispatchFlow;
+  if (!flow) return;
+  const next = flow.currentIndex + 1;
+  if (next < flow.stages.length) {
+    enterDispatchStage(next);
+  } else {
+    finishDispatch();
+  }
+}
+
+/** 调度流程全部跑完：输出指标、时序、派出明细，并放开对比入口 */
+function finishDispatch() {
+  const plan = dispatchFlow.plan;
+  renderMetrics(computeMetrics(plan));
+  renderTimeline(buildTimeline(plan));
+  renderAssignments(plan.assignments);
+  // 地图渲染失败不应影响调度结果展示，单独捕获，避免误报“调度失败”
+  try {
+    mapService.renderPlan(plan);
+  } catch (e) {
+    console.error(e);
+    showToast('调度已完成，但地图渲染异常：' + e.message);
+  }
+  dispatchDone = true;
+  $('run-btn').disabled = false;
+  $('compare-btn').disabled = false;
+  $('compare-btn').title = '';
+  showToast('调度流程完成，可进行结果对比');
 }
 
 // ---------- 对比分析 ----------
@@ -203,7 +281,8 @@ async function runCompare() {
     console.error(e);
     showToast('对比失败：' + e.message);
   } finally {
-    $('compare-btn').disabled = false;
+    // 对比完成后保持对比入口仅在“已跑完一次调度”时可用
+    $('compare-btn').disabled = !dispatchDone;
   }
 }
 
@@ -244,6 +323,7 @@ function wireEvents() {
   $('run-btn').addEventListener('click', runCurrent);
   $('compare-btn').addEventListener('click', runCompare);
   $('compare-close').addEventListener('click', hideCompare);
+  $('dispatch-confirm-btn').addEventListener('click', onDispatchConfirm);
 
   ['accident-type', 'accident-severity', 'accident-injured'].forEach((id) => {
     $(id).addEventListener('change', () => renderScenarioInfo(getEffectiveScenario()));

@@ -221,6 +221,45 @@ body {
   white-space: pre-wrap;
 }
 
+/* 调度指挥台 */
+.dispatch-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.dispatch-step {
+  font-size: 11px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+.dispatch-step.active {
+  background: #fff7e6;
+  color: #b45309;
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.dispatch-step.done {
+  background: #eafaf1;
+  color: #1f7a4d;
+  border-color: #bfe6cf;
+}
+
+.dispatch-message {
+  min-height: 132px;
+  background: #fbfdff;
+}
+
+#dispatch-confirm-btn {
+  margin-top: 8px;
+}
+
 /* 指标卡片 */
 .metrics-grid {
   display: grid;

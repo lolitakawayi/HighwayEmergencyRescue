@@ -204,6 +204,38 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
+/**
+ * 绘制一条救援路径（带深色描边）。
+ * 先用一条更粗的深色线做“描边”，再叠加彩色主线，使彩色路径即使与浅色底图
+ * 或相似背景色（如黄色清障线）重叠也能清晰可辨；估算路线用虚线区分。
+ */
+function drawRoutePolyline(path, color, { dashed = false } = {}) {
+  if (!path || path.length < 2) return;
+  const casing = new AMapRef.Polyline({
+    path,
+    strokeColor: '#0f172a', // 深色描边，增强与底图的对比
+    strokeWeight: 9,
+    strokeOpacity: 0.95,
+    strokeStyle: 'solid',
+    lineJoin: 'round',
+    lineCap: 'round',
+  });
+  casing.setMap(map);
+  dynamicLayer.push(casing);
+
+  const line = new AMapRef.Polyline({
+    path,
+    strokeColor: color,
+    strokeWeight: 5,
+    strokeOpacity: 1, // 提升至不透明，避免浅色线被底图吞掉
+    strokeStyle: dashed ? 'dashed' : 'solid',
+    lineJoin: 'round',
+    lineCap: 'round',
+  });
+  line.setMap(map);
+  dynamicLayer.push(line);
+}
+
 // ---------------- 对外服务 ----------------
 
 export const mapService = {
@@ -311,30 +343,14 @@ export const mapService = {
       // 不再退化为“驻点—事故点”两点直线，避免误导为实际道路。
       const path = a.route && Array.isArray(a.route.pathPoints) ? a.route.pathPoints : [];
       if (path.length >= 2) {
-        // 估算兜底路线本身是直线，用虚线 + 低透明度与真实沿路路线区分
+        // 估算兜底路线本身是直线，用虚线 + 深色描边与真实沿路路线区分
         const isEstimate = a.routeSource === 'estimate';
-        const poly = new AMapRef.Polyline({
-          path,
-          strokeColor: color,
-          strokeWeight: 3,
-          strokeOpacity: isEstimate ? 0.5 : 0.85,
-          strokeStyle: isEstimate ? 'dashed' : 'solid',
-        });
-        poly.setMap(map);
-        dynamicLayer.push(poly);
+        drawRoutePolyline(path, color, { dashed: isEstimate });
       }
 
       // 伤员转运路线（虚线）
       if (a.transfer && a.transfer.route && Array.isArray(a.transfer.route.pathPoints) && a.transfer.route.pathPoints.length >= 2) {
-        const tpoly = new AMapRef.Polyline({
-          path: a.transfer.route.pathPoints,
-          strokeColor: color,
-          strokeWeight: 3,
-          strokeOpacity: 0.8,
-          strokeStyle: 'dashed',
-        });
-        tpoly.setMap(map);
-        dynamicLayer.push(tpoly);
+        drawRoutePolyline(a.transfer.route.pathPoints, color, { dashed: true });
         fitPoints.push([a.transfer.hospital.lng, a.transfer.hospital.lat]);
       }
     }

@@ -108,7 +108,7 @@
               <option value="goal">不同调度目标</option>
             </select>
           </label>
-          <button id="compare-btn" class="btn btn-secondary">开始对比</button>
+          <button id="compare-btn" class="btn btn-secondary" disabled title="请先完成一次调度仿真">开始对比</button>
         </section>
 
         <section class="panel-section">
@@ -125,6 +125,13 @@
 
       <!-- 右侧结果面板 -->
       <aside class="panel panel-right">
+        <section class="panel-section">
+          <h2>调度指挥台</h2>
+          <div id="dispatch-steps" class="dispatch-steps"></div>
+          <div id="dispatch-message" class="info-box dispatch-message">点击左侧「运行调度仿真」开始指挥调度。</div>
+          <button id="dispatch-confirm-btn" class="btn btn-primary" disabled>等待启动</button>
+        </section>
+
         <section class="panel-section">
           <h2>调度指标</h2>
           <div id="metrics" class="metrics-grid"></div>
