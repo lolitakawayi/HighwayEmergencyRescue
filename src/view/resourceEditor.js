@@ -40,6 +40,16 @@ const TYPE_EQUIPMENT = {
   environment: ['monitor_vehicle', 'decon_vehicle'],
 };
 
+// 空白处右键时，各驻点类型的“新建”菜单文案（除医院外覆盖全部驻点类型）
+const DEPOT_CREATE_LABELS = {
+  traffic: '新建交巡警执法站',
+  fire: '新建消防救援站',
+  medical: '新建医疗急救站',
+  towing: '新建车辆清障驻点',
+  maintenance: '新建养护/机电抢险驻点',
+  environment: '新建环境监测与处置驻点',
+};
+
 const $id = (id) => document.getElementById(id);
 
 /** 生成唯一 ID（仅含字母数字与连字符，可安全写入 HTML 属性与 JSON） */
@@ -102,8 +112,12 @@ export function createResourceEditor({ getData, save }) {
 
   function buildMenuItems(target) {
     if (!target || target.kind === 'blank') {
+      // 空白处：列出全部驻点类型 + 医院，均可直接新建
       return [
-        { action: 'create-depot', label: '新建救援驻点' },
+        ...Object.keys(DEPOT_CREATE_LABELS).map((t) => ({
+          action: `create-depot-${t}`,
+          label: DEPOT_CREATE_LABELS[t],
+        })),
         { action: 'create-hospital', label: '新建医院' },
       ];
     }
@@ -152,10 +166,13 @@ export function createResourceEditor({ getData, save }) {
   // ---------- 动作分发 ----------
 
   function handleAction(action, target) {
+    // 空白处：按具体驻点类型新建（create-depot-traffic / create-depot-fire / ...）
+    if (action && action.startsWith('create-depot-')) {
+      const type = action.slice('create-depot-'.length);
+      openDepotEditor(null, { lng: target.lng, lat: target.lat }, type);
+      return;
+    }
     switch (action) {
-      case 'create-depot':
-        openDepotEditor(null, { lng: target.lng, lat: target.lat });
-        break;
       case 'edit-depot':
         openDepotEditor(target.depot, null);
         break;
@@ -271,12 +288,12 @@ export function createResourceEditor({ getData, save }) {
       .join('');
   }
 
-  function openDepotEditor(depot, pos) {
+  function openDepotEditor(depot, pos, defaultType = 'traffic') {
     const isEdit = !!depot;
     const d = depot || {
       id: newId('res'),
       name: '',
-      type: 'traffic',
+      type: defaultType,
       lng: pos ? round6(pos.lng) : 106.55,
       lat: pos ? round6(pos.lat) : 29.56,
       highway: '',

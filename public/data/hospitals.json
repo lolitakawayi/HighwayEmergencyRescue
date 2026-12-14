@@ -10,7 +10,12 @@
       "level": "A",
       "level_name": "三级甲等综合医院",
       "trauma_center": true,
-      "can_receive": ["general", "burn", "trauma", "hazmat"],
+      "can_receive": [
+        "general",
+        "burn",
+        "trauma",
+        "hazmat"
+      ],
       "beds": 60
     },
     {
@@ -21,7 +26,11 @@
       "level": "A",
       "level_name": "三级甲等综合医院",
       "trauma_center": true,
-      "can_receive": ["general", "burn", "trauma"],
+      "can_receive": [
+        "general",
+        "burn",
+        "trauma"
+      ],
       "beds": 80
     },
     {
@@ -32,7 +41,12 @@
       "level": "A",
       "level_name": "三级甲等综合医院（烧伤中心）",
       "trauma_center": true,
-      "can_receive": ["general", "burn", "trauma", "hazmat"],
+      "can_receive": [
+        "general",
+        "burn",
+        "trauma",
+        "hazmat"
+      ],
       "beds": 100
     },
     {
@@ -43,7 +57,10 @@
       "level": "B",
       "level_name": "三级综合医院",
       "trauma_center": false,
-      "can_receive": ["general", "trauma"],
+      "can_receive": [
+        "general",
+        "trauma"
+      ],
       "beds": 50
     },
     {
@@ -54,7 +71,10 @@
       "level": "B",
       "level_name": "三级综合医院",
       "trauma_center": false,
-      "can_receive": ["general", "trauma"],
+      "can_receive": [
+        "general",
+        "trauma"
+      ],
       "beds": 45
     },
     {
@@ -65,8 +85,25 @@
       "level": "C",
       "level_name": "二级医院",
       "trauma_center": false,
-      "can_receive": ["general"],
+      "can_receive": [
+        "general"
+      ],
       "beds": 30
+    },
+    {
+      "id": "hosp-mxn2ubsb0mh9",
+      "name": "1",
+      "lng": 106.513306,
+      "lat": 29.559902,
+      "level": "A",
+      "level_name": "三级甲等综合医院",
+      "trauma_center": false,
+      "can_receive": [
+        "general",
+        "burn",
+        "trauma"
+      ],
+      "beds": 20
     }
   ]
 }
