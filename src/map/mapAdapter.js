@@ -227,8 +227,10 @@ function sleep(ms) {
  * 绘制一条救援路径（带深色描边）。
  * 先用一条更粗的深色线做“描边”，再叠加彩色主线，使彩色路径即使与浅色底图
  * 或相似背景色（如黄色清障线）重叠也能清晰可辨；估算路线用虚线区分。
+ * 前往事故地点需经过桥梁/隧道时，在路径中点额外放置“经桥隧”角标，便于
+ * 快速识别该救援路线受桥隧通行影响。
  */
-function drawRoutePolyline(path, color, { dashed = false } = {}) {
+function drawRoutePolyline(path, color, { dashed = false, viaTunnelBridge = false } = {}) {
   if (!path || path.length < 2) return;
   const casing = new AMapRef.Polyline({
     path,
@@ -256,6 +258,19 @@ function drawRoutePolyline(path, color, { dashed = false } = {}) {
   });
   line.setMap(map);
   dynamicLayer.push(line);
+
+  // 桥隧路线角标：放在路径中点，随动态图层一起清除
+  if (viaTunnelBridge) {
+    const mid = path[Math.floor(path.length / 2)];
+    const badge = new AMapRef.Marker({
+      position: mid,
+      content: '<div class="marker-tunnel-badge">经桥隧</div>',
+      offset: new AMapRef.Pixel(-26, -14),
+      zIndex: routeZ++,
+    });
+    badge.setMap(map);
+    dynamicLayer.push(badge);
+  }
 
   // 点击某条路线后，把这条路线（描边 + 主线）移到最上层，并略微加粗以便观察
   const pair = { casing, line };
@@ -374,6 +389,8 @@ export const mapService = {
     dynamicLayer.push(accMarker);
 
     const fitPoints = [[s.lng, s.lat]];
+    // 前往事故地点是否需经过桥梁/隧道（作用于所有前往事故点的救援路线）
+    const viaTunnelBridge = !!s.via_tunnel_bridge;
 
     for (const a of plan.assignments) {
       const color = RESOURCE_COLORS[a.request.type] || '#999999';
@@ -385,7 +402,7 @@ export const mapService = {
       if (path.length >= 2) {
         // 估算兜底路线本身是直线，用虚线 + 深色描边与真实沿路路线区分
         const isEstimate = a.routeSource === 'estimate';
-        drawRoutePolyline(path, color, { dashed: isEstimate });
+        drawRoutePolyline(path, color, { dashed: isEstimate, viaTunnelBridge });
       }
 
       // 伤员转运路线（虚线）

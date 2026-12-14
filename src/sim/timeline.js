@@ -114,6 +114,27 @@ export function buildTimeline(plan) {
     }
   }
 
+  // 前往事故地点需经过桥梁/隧道：桥隧两端交通管制与通行保障
+  if (plan.scenario.via_tunnel_bridge && type !== 'tunnel_bridge') {
+    if (trafficArr >= 0) {
+      events.push({
+        timeMin: trafficArr + 1,
+        label: '桥隧两端实施交通管制与通行保障',
+        kind: 'info',
+        key: false,
+      });
+    }
+    const maintArr = earliestArrival(plan.assignments, 'maintenance');
+    if (maintArr >= 0) {
+      events.push({
+        timeMin: maintArr,
+        label: '机电/养护力量到场，保障桥隧通行',
+        kind: 'info',
+        key: false,
+      });
+    }
+  }
+
   events.sort((x, y) => (x.timeMin < 0 ? Infinity : x.timeMin) - (y.timeMin < 0 ? Infinity : y.timeMin));
   return events;
 }

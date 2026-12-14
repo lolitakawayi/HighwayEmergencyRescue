@@ -50,6 +50,13 @@ export function deriveRequirements(scenario, goal = 'keyArrival') {
     }
   }
 
+  // 重庆特色约束：前往事故地点需经过桥梁/隧道时，增派桥隧两端交通管制与
+  // 机电/养护力量，保障限高限宽、单洞交替通行等条件下的通行安全。
+  if (scenario.via_tunnel_bridge) {
+    counts.traffic += 1;
+    counts.maintenance += 1;
+  }
+
   const mult = concurrent ? 2 : 1;
   const reqs = [];
   const push = (type, equipment, label) => {

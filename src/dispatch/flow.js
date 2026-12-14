@@ -110,6 +110,9 @@ export function buildStages(scenario, plan, split, assessment) {
       `已接到报警：${scenario.name}`,
       `位置：${scenario.highway} ${scenario.stake || ''}${scenario.tunnel_bridge ? '（隧道/桥梁）' : ''}`,
       `初步信息：${ACCIDENT_TYPE_NAMES[scenario.type]}，${SEVERITY_NAMES[scenario.severity]}，受伤 ${scenario.injured} 人。`,
+      ...(scenario.via_tunnel_bridge
+        ? ['通行提示：前往现场需经过桥梁/隧道，已增派桥隧两端交通管制与机电保障，通行耗时相应增加。']
+        : []),
       '指挥中心已受理，将先行派出交巡警与少量救援力量到场评估、控制现场。',
     ].join('\n'),
     confirmText: '确认受理，派出先行部队',

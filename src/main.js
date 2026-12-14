@@ -40,6 +40,7 @@ let picking = false;
 let dispatchFlow = null; // 当前分阶段调度流程状态 { stages, split, assessment, currentIndex }
 let dispatchDone = false; // 本次调度流程是否已跑完（跑完才允许对比）
 let resourceEditor = null; // 右键资源点编辑器
+let viaTunnelBridgeChoice = false; // 用户上一次对“经过桥梁/隧道”的自主选择（解锁后恢复）
 
 // ---------- 读取界面控件 ----------
 
@@ -48,6 +49,7 @@ function readControls() {
     type: $('accident-type').value,
     severity: Number($('accident-severity').value),
     injured: Number($('accident-injured').value) || 0,
+    viaTunnelBridge: $('via-tunnel-bridge').checked,
     routePolicy: $('route-policy').value,
     goal: $('dispatch-goal').value,
     algorithm: $('algorithm').value,
@@ -73,6 +75,7 @@ function getEffectiveScenario() {
     type: c.type,
     severity: c.severity,
     injured: c.injured,
+    via_tunnel_bridge: c.viaTunnelBridge,
     type_name: ACCIDENT_TYPE_NAMES[c.type] || currentScenario.type_name,
     severity_name: SEVERITY_NAMES[c.severity] || currentScenario.severity_name,
     injury_type: c.injured > 0 ? injuryType : 'general',
@@ -81,12 +84,31 @@ function getEffectiveScenario() {
 
 // ---------- 场景切换 ----------
 
+/**
+ * 依据事故类型锁定/解锁“经过桥梁/隧道”选项：
+ * 隧道/桥梁段事故必然需要经过桥隧才能到达，强制勾选并锁定为“是”。
+ */
+function syncViaTunnelBridgeLock() {
+  const box = $('via-tunnel-bridge');
+  if ($('accident-type').value === 'tunnel_bridge') {
+    box.checked = true;
+    box.disabled = true;
+    box.title = '隧道/桥梁段事故必须经过桥梁/隧道';
+  } else {
+    box.disabled = false;
+    box.checked = viaTunnelBridgeChoice;
+    box.title = '';
+  }
+}
+
 function setScenario(scenario, { syncControls = true } = {}) {
   currentScenario = scenario;
   if (syncControls) {
     $('accident-type').value = scenario.type;
     $('accident-severity').value = String(scenario.severity);
     $('accident-injured').value = scenario.injured;
+    viaTunnelBridgeChoice = !!scenario.via_tunnel_bridge;
+    syncViaTunnelBridgeLock();
   }
   // 若下拉中无此场景（随机/选点），追加一项并选中
   const sel = $('scenario-select');
@@ -296,7 +318,7 @@ function onMapPick({ lng, lat }) {
   $('pick-btn').classList.remove('btn-primary');
   mapService.setAccidentClickListener(null);
   const c = readControls();
-  const s = buildScenarioFromPoint({ lng, lat }, { type: c.type, severity: c.severity, injured: c.injured });
+  const s = buildScenarioFromPoint({ lng, lat }, { type: c.type, severity: c.severity, injured: c.injured, viaTunnelBridge: c.viaTunnelBridge });
   setScenario(s);
   showToast('已在地图上指定事故点');
 }
@@ -327,8 +349,16 @@ function wireEvents() {
   $('compare-close').addEventListener('click', hideCompare);
   $('dispatch-confirm-btn').addEventListener('click', onDispatchConfirm);
 
-  ['accident-type', 'accident-severity', 'accident-injured'].forEach((id) => {
-    $(id).addEventListener('change', () => renderScenarioInfo(getEffectiveScenario()));
+  $('accident-type').addEventListener('change', () => {
+    syncViaTunnelBridgeLock();
+    renderScenarioInfo(getEffectiveScenario());
+  });
+  $('accident-severity').addEventListener('change', () => renderScenarioInfo(getEffectiveScenario()));
+  $('accident-injured').addEventListener('change', () => renderScenarioInfo(getEffectiveScenario()));
+  $('via-tunnel-bridge').addEventListener('change', () => {
+    // 锁定状态下不可交互，仅记录用户主动勾选/取消的值，供后续解锁恢复
+    if (!$('via-tunnel-bridge').disabled) viaTunnelBridgeChoice = $('via-tunnel-bridge').checked;
+    renderScenarioInfo(getEffectiveScenario());
   });
 }
 

@@ -55,6 +55,11 @@ function estimateControlDelayMin() {
   return Math.round((DETOUR_KM / DETOUR_SPEED_KMH) * 60);
 }
 
+// 桥隧路段通行影响参数：救援车辆经过桥梁/隧道时，受限高限宽、单洞交替通行、
+// 隧道内限速、桥面横风减速等影响，等效增加通行时间与绕行距离。
+const TUNNEL_BRIDGE_DELAY_MIN = 4;
+const TUNNEL_BRIDGE_EXTRA_KM = 3;
+
 // 交巡警到场后完成交通管制、打开“允许进入作业区”开关所需的时间（分钟）。
 // 与 timeline.js 中“交巡警开始实施交通管制”的时间口径保持一致。
 const CONTROL_SETUP_MIN = 1;
@@ -160,6 +165,14 @@ export async function runScheduler({
       a.controlDelayMin = detourMin;
       a.route.duration_s += detourMin * 60;
       a.route.distance_m += Math.round(DETOUR_KM * 1000);
+    }
+
+    // 桥隧通行影响：前往事故地点需经过桥梁/隧道时，所有救援单元均受
+    // 通行效率下降影响，叠加额外耗时与等效绕行距离。
+    if (scenario.via_tunnel_bridge && a.route) {
+      a.tunnelBridgeDelayMin = TUNNEL_BRIDGE_DELAY_MIN;
+      a.route.duration_s += TUNNEL_BRIDGE_DELAY_MIN * 60;
+      a.route.distance_m += Math.round(TUNNEL_BRIDGE_EXTRA_KM * 1000);
     }
 
     // 医疗资源：规划伤员转运路线（事故点 → 各自的目标医院）

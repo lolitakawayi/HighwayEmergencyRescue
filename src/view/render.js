@@ -91,6 +91,7 @@ export function renderScenarioInfo(scenario) {
     `类型：${ACCIDENT_TYPE_NAMES[scenario.type] || scenario.type_name}`,
     `严重程度：${SEVERITY_NAMES[scenario.severity] || scenario.severity_name}`,
     `位置：${scenario.highway} ${scenario.stake || ''}${scenario.tunnel_bridge ? '（隧道/桥梁）' : ''}`,
+    `前往现场需经过桥梁/隧道：${scenario.via_tunnel_bridge ? '是' : '否'}`,
     `受伤人数：${scenario.injured}`,
     req ? `处置要求：${req}` : '',
     scenario.concurrent ? '（并发事故，资源需求加倍）' : '',
@@ -109,6 +110,7 @@ export function renderMetrics(metrics) {
     { label: '派出单元数', value: `${metrics.dispatched} 个` },
     { label: '资源占用成本', value: `${metrics.cost}` },
     { label: '最大管制延误', value: fmtMin(metrics.controlDelayMin) },
+    { label: '桥隧通行延误', value: fmtMin(metrics.tunnelBridgeDelayMin) },
     { label: '未满足需求', value: `${metrics.unmet}` },
     { label: '路径数据来源', value: metrics.mapSource === 'live' ? '实时' : '估算', small: true },
   ];
@@ -168,6 +170,7 @@ export function renderAssignments(assignments) {
       const notes = [];
       if (a.request.equipment === 'crane') notes.push('吊车');
       if (a.controlDelayMin > 0) notes.push(`管制绕行 +${a.controlDelayMin} 分`);
+      if (a.tunnelBridgeDelayMin > 0) notes.push(`桥隧通行 +${a.tunnelBridgeDelayMin} 分`);
       if (a.entryWaitMin > 0) notes.push(`等待管制 +${a.entryWaitMin} 分`);
       if (a.transfer) notes.push(`转运→${escapeHtml(a.transfer.hospital.name)}`);
       if (a.routeSource !== 'live') notes.push('估算');

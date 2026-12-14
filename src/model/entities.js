@@ -41,6 +41,8 @@ export function buildRandomScenario() {
     stake,
     direction: Math.random() > 0.5 ? '上行' : '下行',
     tunnel_bridge: type === ACCIDENT_TYPES.tunnel_bridge,
+    // 前往事故地点是否需经过桥梁/隧道：隧道/桥梁段事故强制为是，其余随机体现重庆桥隧密集特点
+    via_tunnel_bridge: type === ACCIDENT_TYPES.tunnel_bridge ? true : Math.random() > 0.5,
     injured,
     injury_type: injured > 0 ? injuryType : 'general',
     concurrent: false,
@@ -52,7 +54,7 @@ export function buildRandomScenario() {
  * 构造一个“地图选点”产生的事故场景对象。
  * 位置由用户点击地图得到，类型/严重程度/受伤人数由界面控件提供。
  */
-export function buildScenarioFromPoint({ lng, lat }, { type, severity, injured }) {
+export function buildScenarioFromPoint({ lng, lat }, { type, severity, injured, viaTunnelBridge }) {
   const injuryType =
     type === ACCIDENT_TYPES.hazmat ? 'hazmat' : type === ACCIDENT_TYPES.fire_trapped ? 'burn' : 'trauma';
   return {
@@ -68,6 +70,8 @@ export function buildScenarioFromPoint({ lng, lat }, { type, severity, injured }
     stake: '—',
     direction: '—',
     tunnel_bridge: type === ACCIDENT_TYPES.tunnel_bridge,
+    // 隧道/桥梁段事故强制经过桥隧；其余类型沿用界面上的勾选
+    via_tunnel_bridge: type === ACCIDENT_TYPES.tunnel_bridge ? true : !!viaTunnelBridge,
     injured: injured > 0 ? injured : type === ACCIDENT_TYPES.minor ? 0 : 1,
     injury_type: type === ACCIDENT_TYPES.minor ? 'general' : injuryType,
     concurrent: false,

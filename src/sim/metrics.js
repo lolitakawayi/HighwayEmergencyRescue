@@ -60,6 +60,11 @@ export function computeMetrics(plan) {
     .filter((a) => a.depot)
     .reduce((m, a) => Math.max(m, (a.controlDelayMin || 0) + (a.entryWaitMin || 0)), 0);
 
+  // 桥隧通行影响：经过桥梁/隧道的额外通行延误（取最大值）
+  const tunnelBridgeDelayMin = plan.assignments
+    .filter((a) => a.depot)
+    .reduce((m, a) => Math.max(m, a.tunnelBridgeDelayMin || 0), 0);
+
   return {
     keyArrivalMin,
     towingCompletionMin,
@@ -69,6 +74,7 @@ export function computeMetrics(plan) {
     dispatched,
     unmet,
     controlDelayMin,
+    tunnelBridgeDelayMin,
     mapSource: plan.mapSource,
   };
 }
