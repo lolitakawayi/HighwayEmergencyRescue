@@ -12,7 +12,10 @@
 import {
   RESOURCE_TYPE_NAMES,
   EQUIPMENT_NAMES,
+  CHINA_LNG,
+  CHINA_LAT,
 } from '../model/types.js';
+import { escapeHtml } from '../model/utils.js';
 import { showToast } from './render.js';
 
 // 医院可接收的伤情类型（与 docs/字段说明.md 保持一致）
@@ -57,24 +60,12 @@ function newId(prefix) {
   return `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
-/** HTML 转义，防止名称等内容破坏属性或结构 */
-function esc(s) {
-  return String(s == null ? '' : s)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 /** 把经纬度保留 6 位小数（与数据文件中坐标精度一致） */
 function round6(n) {
   return Math.round(Number(n) * 1e6) / 1e6;
 }
 
 // 数据加载层对坐标的合法范围（中国境内），超出会被拒绝
-const CHINA_LNG = [73, 135];
-const CHINA_LAT = [18, 54];
 function validCoord(lng, lat) {
   return (
     Number.isFinite(lng) &&
@@ -144,7 +135,7 @@ export function createResourceEditor({ getData, save }) {
     menu.innerHTML = items
       .map(
         (it) =>
-          `<div class="ctx-menu-item${it.danger ? ' danger' : ''}" data-action="${it.action}">${esc(it.label)}</div>`
+          `<div class="ctx-menu-item${it.danger ? ' danger' : ''}" data-action="${it.action}">${escapeHtml(it.label)}</div>`
       )
       .join('');
     menu.hidden = false;
@@ -214,7 +205,7 @@ export function createResourceEditor({ getData, save }) {
     overlay.innerHTML = `
       <div class="modal">
         <div class="modal-head">
-          <h3>${esc(title)}</h3>
+          <h3>${escapeHtml(title)}</h3>
           <button type="button" class="modal-close" title="关闭">×</button>
         </div>
         <div class="modal-body">${bodyHtml}</div>
@@ -249,7 +240,7 @@ export function createResourceEditor({ getData, save }) {
     return [...allowed]
       .map(
         (eq) =>
-          `<option value="${esc(eq)}"${eq === selected ? ' selected' : ''}>${esc(EQUIPMENT_NAMES[eq] || eq)}</option>`
+          `<option value="${escapeHtml(eq)}"${eq === selected ? ' selected' : ''}>${escapeHtml(EQUIPMENT_NAMES[eq] || eq)}</option>`
       )
       .join('');
   }
@@ -269,7 +260,7 @@ export function createResourceEditor({ getData, save }) {
     row.className = 'unit-row';
     row.dataset.id = (unit && unit.id) || '';
     row.innerHTML = `
-      <input class="unit-name" type="text" value="${esc(name)}" placeholder="单元名称">
+      <input class="unit-name" type="text" value="${escapeHtml(name)}" placeholder="单元名称">
       <select class="unit-equipment">${equipmentOptions(type, equipment)}</select>
       <button type="button" class="unit-remove" title="删除该单元">删除</button>`;
     row.querySelector('.unit-remove').addEventListener('click', () => row.remove());
@@ -283,7 +274,7 @@ export function createResourceEditor({ getData, save }) {
     box.innerHTML = data.hospitals
       .map(
         (h) =>
-          `<label><input type="checkbox" value="${esc(h.id)}"${set.has(h.id) ? ' checked' : ''}>${esc(h.name)}</label>`
+          `<label><input type="checkbox" value="${escapeHtml(h.id)}"${set.has(h.id) ? ' checked' : ''}>${escapeHtml(h.name)}</label>`
       )
       .join('');
   }
@@ -311,12 +302,12 @@ export function createResourceEditor({ getData, save }) {
     showModal(
       isEdit ? '编辑救援驻点' : '新建救援驻点',
       `
-      <label class="field"><span>名称</span><input id="f-name" type="text" value="${esc(d.name)}" placeholder="例如：渝北交巡警执法站"></label>
+      <label class="field"><span>名称</span><input id="f-name" type="text" value="${escapeHtml(d.name)}" placeholder="例如：渝北交巡警执法站"></label>
       <div class="field-row">
         <label class="field"><span>类型</span><select id="f-type">${typeOptions}</select></label>
-        <label class="field"><span>所属高速/路段</span><input id="f-highway" type="text" value="${esc(d.highway)}"></label>
+        <label class="field"><span>所属高速/路段</span><input id="f-highway" type="text" value="${escapeHtml(d.highway)}"></label>
       </div>
-      <label class="field"><span>地址</span><input id="f-address" type="text" value="${esc(d.address)}"></label>
+      <label class="field"><span>地址</span><input id="f-address" type="text" value="${escapeHtml(d.address)}"></label>
       <div class="field-row">
         <label class="field"><span>经度</span><input id="f-lng" type="number" step="0.0001" value="${d.lng}"></label>
         <label class="field"><span>纬度</span><input id="f-lat" type="number" step="0.0001" value="${d.lat}"></label>
@@ -434,10 +425,10 @@ export function createResourceEditor({ getData, save }) {
     showModal(
       isEdit ? '编辑医院' : '新建医院',
       `
-      <label class="field"><span>名称</span><input id="f-name" type="text" value="${esc(h.name)}" placeholder="例如：重庆市急救医疗中心"></label>
+      <label class="field"><span>名称</span><input id="f-name" type="text" value="${escapeHtml(h.name)}" placeholder="例如：重庆市急救医疗中心"></label>
       <div class="field-row">
         <label class="field"><span>等级</span><select id="f-level">${levelOptions}</select></label>
-        <label class="field"><span>等级名称</span><input id="f-level-name" type="text" value="${esc(h.level_name)}"></label>
+        <label class="field"><span>等级名称</span><input id="f-level-name" type="text" value="${escapeHtml(h.level_name)}"></label>
       </div>
       <div class="field-row">
         <label class="field"><span>可用床位</span><input id="f-beds" type="number" min="0" value="${h.beds}"></label>

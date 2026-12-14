@@ -16,6 +16,7 @@ import {
   RESOURCE_TYPE_NAMES,
   ACCIDENT_COLOR,
 } from '../model/types.js';
+import { escapeHtml } from '../model/utils.js';
 
 // 界面路线策略 → 高德 DrivingPolicy 常量（换平台只需改这一张表）
 const POLICY_MAP = {
@@ -89,14 +90,14 @@ function dotContent(color, size = 14) {
 function buildInfoContent(ext) {
   if (!ext) return '';
   const { kind, name, typeName, detail } = ext;
-  const lines = [`<strong>${name}</strong>`, `<div>${typeName || ''}</div>`];
+  const lines = [`<strong>${escapeHtml(name)}</strong>`, `<div>${escapeHtml(typeName || '')}</div>`];
   if (detail) {
-    if (detail.highway) lines.push(`<div>${detail.highway}${detail.stake ? ' ' + detail.stake : ''}</div>`);
-    if (detail.address) lines.push(`<div>${detail.address}</div>`);
-    if (detail.direction) lines.push(`<div>方向：${detail.direction}</div>`);
+    if (detail.highway) lines.push(`<div>${escapeHtml(detail.highway)}${detail.stake ? ' ' + escapeHtml(detail.stake) : ''}</div>`);
+    if (detail.address) lines.push(`<div>${escapeHtml(detail.address)}</div>`);
+    if (detail.direction) lines.push(`<div>方向：${escapeHtml(detail.direction)}</div>`);
     if (kind === 'depot' && detail.units) lines.push(`<div>可派出单元：${detail.units.length}</div>`);
-    if (kind === 'hospital') lines.push(`<div>可接收：${(detail.can_receive || []).join('、')}</div>`);
-    if (kind === 'accident') lines.push(`<div>严重程度：${detail.severity_name || ''}</div>`);
+    if (kind === 'hospital') lines.push(`<div>可接收：${escapeHtml((detail.can_receive || []).join('、'))}</div>`);
+    if (kind === 'accident') lines.push(`<div>严重程度：${escapeHtml(detail.severity_name || '')}</div>`);
   }
   return lines.join('');
 }
@@ -165,9 +166,16 @@ function toCoord(p) {
 /** 把高德返回的一条路线归一化为组内统一格式 */
 function normalizeRoute(route) {
   const path = [];
+  let highway_m = 0;
   if (route && Array.isArray(route.steps)) {
     for (const s of route.steps) {
       if (!s) continue;
+      // 高速优先“二次评分”依据：累计位于高速/快速/绕城路段上的里程
+      const road = typeof s.road === 'string' ? s.road : '';
+      const stepDist = Number(s.distance) || 0;
+      if (/高速|快速|绕城|环路|G\d{1,2}|S\d{1,2}/.test(road)) {
+        highway_m += stepDist;
+      }
       // 优先使用步骤自带的折线点 path（extensions: 'all' 时返回）
       if (Array.isArray(s.path) && s.path.length) {
         for (const p of s.path) {
@@ -194,8 +202,15 @@ function normalizeRoute(route) {
     distance_m: route.distance,
     duration_s: route.time,
     pathPoints: path,
+    highway_m, // 高速路段里程（米），供高速优先策略二次评分
     cost: route.distance, // 成本以距离为代理（供自研评分使用）
   };
+}
+
+/** 计算一条归一化路线的高速里程占比（0~1） */
+function highwayRatio(route) {
+  const total = route && route.distance_m ? route.distance_m : 0;
+  return total > 0 ? (route.highway_m || 0) / total : 0;
 }
 
 /** 判断一条归一化路线是否含可用折线（至少两个真实步骤点） */
@@ -303,7 +318,7 @@ export const mapService = {
       const m = new AMapRef.Marker({
         position: [d.lng, d.lat],
         // 标注内容带上 data-kind / data-id，供界面层识别“右键命中哪个资源点”
-        content: `<div class="marker-dot" data-kind="depot" data-id="${d.id}" style="background:${color};"></div>`,
+        content: `<div class="marker-dot" data-kind="depot" data-id="${escapeHtml(d.id)}" style="background:${color};"></div>`,
         offset: new AMapRef.Pixel(-7, -7),
         title: d.name,
       });
@@ -316,7 +331,7 @@ export const mapService = {
     for (const h of hospitals) {
       const m = new AMapRef.Marker({
         position: [h.lng, h.lat],
-        content: `<div class="marker-hospital" data-kind="hospital" data-id="${h.id}">H</div>`,
+        content: `<div class="marker-hospital" data-kind="hospital" data-id="${escapeHtml(h.id)}">H</div>`,
         offset: new AMapRef.Pixel(-9, -9),
         title: h.name,
       });
@@ -476,6 +491,17 @@ export const mapService = {
       }
 
       if (alternatives) {
+        // 高速优先的“二次评分”：高德没有直接的高速优先 DrivingPolicy，这里仍用
+        // 最短时间算路拿到候选集，再按“高速里程占比”重新排序，让高速优先与
+        // 时间优先真正区分开（上层 pickBest 也会按同一口径再次择优）。
+        if (policy === 'highway') {
+          alternatives = [...alternatives].sort((a, b) => {
+            const ra = highwayRatio(a);
+            const rb = highwayRatio(b);
+            if (ra !== rb) return rb - ra;
+            return a.duration_s - b.duration_s;
+          });
+        }
         const out = { source: 'live', reason: '', alternatives, policy };
         routeCache.set(key, out);
         return out;

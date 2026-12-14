@@ -52,35 +52,66 @@ function pickNearest(pool, req, accident) {
   return list[0];
 }
 
+/** 某需求当前还可选的同类型未占用单元数（贪心“最受约束优先”的依据） */
+function candidateCount(pool, req) {
+  return pool.filter((p) => !p.used && p.depot.type === req.type).length;
+}
+
 /**
- * 需求排序：贪心算法优先满足关键资源；优先级算法按调度目标的类型优先级满足。
+ * 需求排序：优先级算法按“关键资源 > 目标类型优先级”排序。
  */
-function sortRequests(requests, algorithm, goal) {
-  const reqs = [...requests];
-  reqs.sort((a, b) => {
-    if (algorithm === 'priority') {
-      const ra = typeRank(a.type, goal);
-      const rb = typeRank(b.type, goal);
-      if (ra !== rb) return ra - rb;
-    }
+function sortByPriority(requests, goal) {
+  return [...requests].sort((a, b) => {
     if (!!a.key !== !!b.key) return a.key ? -1 : 1;
-    return typeRank(a.type, goal) - typeRank(b.type, goal);
+    const ra = typeRank(a.type, goal);
+    const rb = typeRank(b.type, goal);
+    if (ra !== rb) return ra - rb;
+    return 0;
   });
-  return reqs;
 }
 
 /**
  * 为所有需求完成单元匹配，返回 assignment 数组。
  * 每项形如 { request, depot, unit }；找不到可用资源时 depot/unit 为 null。
+ *
+ * 两种算法在此真正区分：
+ * - greedy（贪心）：每步先满足“可选单元最少”的需求（最受约束者先挑最近的单元），
+ *   每步都做局部最优选择，紧缺资源不会被后处理的需求抢走；
+ * - priority（优先级）：严格按“关键资源 → 目标类型优先级”的顺序依次满足。
  */
 export function selectUnits(depots, requests, algorithm, goal, scenario) {
   const pool = buildUnitPool(depots);
   const accident = [scenario.lng, scenario.lat];
-  const ordered = sortRequests(requests, algorithm, goal);
-  return ordered.map((request) => {
+  const pending = [...requests];
+  const result = new Map();
+
+  const pickNext = () => {
+    if (algorithm === 'greedy') {
+      let best = null;
+      let bestN = Infinity;
+      for (const r of pending) {
+        const n = candidateCount(pool, r);
+        if (n < bestN) {
+          bestN = n;
+          best = r;
+        }
+      }
+      return best;
+    }
+    return sortByPriority(pending, goal)[0];
+  };
+
+  while (pending.length) {
+    const request = pickNext();
+    pending.splice(pending.indexOf(request), 1);
     const picked = pickNearest(pool, request, accident);
-    if (!picked) return { request, depot: null, unit: null };
-    picked.used = true;
-    return { request, depot: picked.depot, unit: picked.unit };
-  });
+    if (picked) picked.used = true;
+    result.set(
+      request,
+      picked ? { request, depot: picked.depot, unit: picked.unit } : { request, depot: null, unit: null }
+    );
+  }
+
+  // 输出顺序与输入需求顺序一致，保证下游（时序/明细）展示稳定
+  return requests.map((r) => result.get(r));
 }

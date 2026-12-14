@@ -17,6 +17,17 @@ function pickBest(alternatives, policy) {
   if (policy === 'distance') {
     return alternatives.reduce((m, r) => (r.distance_m < m.distance_m ? r : m));
   }
+  if (policy === 'highway') {
+    // 高速优先：优先选取“高速路段里程占比”更高的方案；占比相同时取耗时更短者。
+    // 与 time 策略的区别就体现在这里——time 只看耗时，highway 看高速占比。
+    const ratio = (r) => (r && r.distance_m ? (r.highway_m || 0) / r.distance_m : 0);
+    return alternatives.reduce((m, r) => {
+      const rm = ratio(r);
+      const mm = ratio(m);
+      if (rm !== mm) return rm > mm ? r : m;
+      return r.duration_s < m.duration_s ? r : m;
+    });
+  }
   return alternatives.reduce((m, r) => (r.duration_s < m.duration_s ? r : m));
 }
 
@@ -57,6 +68,43 @@ function earliestTrafficArrivalMin(assignments) {
 }
 
 /**
+ * 按医院床位容量为救护车分配转运目标医院，实现真正的“分流”。
+ * 医院候选已按（创伤中心 → 床位 → 距离）排序，这里顺着候选顺序装满一家再装下一家，
+ * 避免所有救护车都只去第一家医院，与现场评估的“床位不足则分流”文案保持一致。
+ * @returns {Array} 与 medicalAssignments 一一对应的目标医院数组（可能为 undefined 项）
+ */
+function allocateTransfers(medicalAssignments, hospitalCandidates, injured) {
+  const targets = new Array(medicalAssignments.length);
+  if (!medicalAssignments.length || !hospitalCandidates.length) return targets;
+
+  // 每辆救护车平均承载的伤员数；伤员数为 0 或缺失时按每车 1 名计，保证仍能生成转运目标
+  const perAmbulance = injured > 0 ? Math.max(1, Math.ceil(injured / medicalAssignments.length)) : 1;
+  const usedBeds = new Map();
+  let hi = 0;
+
+  medicalAssignments.forEach((_, i) => {
+    // 跳过已满员的医院，把伤员分流到下一家有富余床位的医院
+    while (hi < hospitalCandidates.length) {
+      const h = hospitalCandidates[hi];
+      const cap = Math.max(0, Number(h.beds) || 0);
+      const used = usedBeds.get(h.id) || 0;
+      if (cap > 0 && used + perAmbulance > cap) {
+        hi += 1;
+        continue;
+      }
+      break;
+    }
+    // 所有医院都装不下时退到最后一家（超出容量，实际应协调加床或转院）
+    if (hi >= hospitalCandidates.length) hi = hospitalCandidates.length - 1;
+    const h = hospitalCandidates[hi];
+    usedBeds.set(h.id, (usedBeds.get(h.id) || 0) + perAmbulance);
+    targets[i] = h;
+  });
+
+  return targets;
+}
+
+/**
  * 执行一次完整调度。
  * @param {object} p
  * @param {object} p.scenario 事故场景
@@ -87,6 +135,10 @@ export async function runScheduler({
 
   const accident = [scenario.lng, scenario.lat];
 
+  // 预先为“已匹配到驻点”的救护车分配各自的目标医院（按床位容量分流）
+  const medicalAssignments = assignments.filter((a) => a.depot && a.request.type === 'medical');
+  const hospitalTargets = allocateTransfers(medicalAssignments, hospitalCandidates, scenario.injured || 0);
+
   const tasks = assignments.map((a) => async () => {
     if (!a.depot) return a; // 无可用资源，保留为空
 
@@ -110,9 +162,10 @@ export async function runScheduler({
       a.route.distance_m += Math.round(DETOUR_KM * 1000);
     }
 
-    // 医疗资源：规划伤员转运路线（事故点 → 医院）
+    // 医疗资源：规划伤员转运路线（事故点 → 各自的目标医院）
     if (a.request.type === 'medical' && hospitalCandidates.length && a.route) {
-      const hosp = hospitalCandidates[0];
+      const idx = medicalAssignments.indexOf(a);
+      const hosp = idx >= 0 ? hospitalTargets[idx] : hospitalCandidates[0];
       const trRes = await mapService.queryRoutes(accident, [hosp.lng, hosp.lat], { policy: routePolicy });
       const tr = pickBest(trRes.alternatives, routePolicy);
       a.transfer = { hospital: hosp, route: tr, routeSource: trRes.source };

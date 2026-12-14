@@ -107,3 +107,8 @@ export const KEY_RESOURCE_TYPES = {
   hazmat: ['fire', 'medical'],
   tunnel_bridge: ['fire', 'medical'],
 };
+
+// ---------- 坐标合法范围（中国境内经纬度大致范围） ----------
+// 供数据加载校验与资源点编辑器复用，避免多处重复定义。
+export const CHINA_LNG = [73, 135];
+export const CHINA_LAT = [18, 54];

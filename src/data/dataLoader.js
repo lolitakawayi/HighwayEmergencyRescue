@@ -2,9 +2,7 @@
  * 数据层：读取三份 JSON 数据文件并做字段校验。
  * 数据文件位于 public/data/，运行时通过 fetch 加载，替换文件即可更新数据。
  */
-
-const CHINA_LNG = [73, 135];
-const CHINA_LAT = [18, 54];
+import { CHINA_LNG, CHINA_LAT } from '../model/types.js';
 
 /** 加载并解析 JSON 文件 */
 async function loadJSON(url) {

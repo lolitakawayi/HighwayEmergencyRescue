@@ -13,19 +13,10 @@ import {
   HOSPITAL_COLOR,
   ACCIDENT_COLOR,
 } from '../model/types.js';
+import { escapeHtml, fmtMin, fmtKm } from '../model/utils.js';
 
-// ---------- 通用格式化 ----------
-
-export function fmtMin(min) {
-  if (min == null || Number.isNaN(min)) return '—';
-  if (min < 1) return `${Math.round(min * 60)} 秒`;
-  return `${min.toFixed(1)} 分`;
-}
-
-export function fmtKm(m) {
-  if (m == null) return '—';
-  return `${(m / 1000).toFixed(1)} km`;
-}
+// 保持对外导出一致（main.js 等调用方仍从本模块引入格式化函数）
+export { fmtMin, fmtKm };
 
 // ---------- DOM 便捷方法 ----------
 
@@ -84,7 +75,7 @@ export function renderDataSummary(data) {
 export function populateScenarioSelect(scenarios) {
   const sel = $('scenario-select');
   sel.innerHTML = scenarios
-    .map((s) => `<option value="${s.id}">${s.name}</option>`)
+    .map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`)
     .join('');
 }
 
@@ -150,7 +141,7 @@ export function renderTimeline(events) {
     .map((e) => {
       const cls = (e.kind === 'arrive' && e.key ? ' key' : '') + (e.kind === 'error' ? ' key' : '');
       const timeText = e.timeMin < 0 ? '—' : fmtMin(e.timeMin);
-      return `<div class="tl-event${cls}"><span class="tl-time">${timeText}</span>${e.label}</div>`;
+      return `<div class="tl-event${cls}"><span class="tl-time">${timeText}</span>${escapeHtml(e.label)}</div>`;
     })
     .join('');
 }
@@ -168,7 +159,7 @@ export function renderAssignments(assignments) {
       const color = RESOURCE_COLORS[a.request.type] || '#999';
       if (!a.depot) {
         return `<tr><td><span class="badge" style="background:${color}">${RESOURCE_TYPE_NAMES[a.request.type]}</span></td>` +
-          `<td colspan="4">无可用资源（${a.request.label}）</td></tr>`;
+          `<td colspan="4">无可用资源（${escapeHtml(a.request.label)}）</td></tr>`;
       }
       const dist = a.route ? fmtKm(a.route.distance_m) : '—';
       const arrive = a.route
@@ -178,13 +169,13 @@ export function renderAssignments(assignments) {
       if (a.request.equipment === 'crane') notes.push('吊车');
       if (a.controlDelayMin > 0) notes.push(`管制绕行 +${a.controlDelayMin} 分`);
       if (a.entryWaitMin > 0) notes.push(`等待管制 +${a.entryWaitMin} 分`);
-      if (a.transfer) notes.push(`转运→${a.transfer.hospital.name}`);
+      if (a.transfer) notes.push(`转运→${escapeHtml(a.transfer.hospital.name)}`);
       if (a.routeSource !== 'live') notes.push('估算');
       return (
         `<tr>` +
         `<td><span class="badge" style="background:${color}">${RESOURCE_TYPE_NAMES[a.request.type]}</span></td>` +
-        `<td>${a.unit.name}<br/><span style="color:#6b7280">${EQUIPMENT_NAMES[a.unit.equipment] || a.unit.equipment}</span></td>` +
-        `<td>${a.depot.name}</td>` +
+        `<td>${escapeHtml(a.unit.name)}<br/><span style="color:#6b7280">${escapeHtml(EQUIPMENT_NAMES[a.unit.equipment] || a.unit.equipment)}</span></td>` +
+        `<td>${escapeHtml(a.depot.name)}</td>` +
         `<td>${dist}</td>` +
         `<td>${arrive}</td>` +
         `<td>${notes.join('；') || '—'}</td>` +

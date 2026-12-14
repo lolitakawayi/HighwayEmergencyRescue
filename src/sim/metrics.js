@@ -26,9 +26,11 @@ export function computeMetrics(plan) {
   const keyArr = arrive.filter((a) => a.key);
   const keyArrivalMin = keyArr.length ? Math.max(...keyArr.map((a) => a.arriveMin)) : 0;
 
-  // 清障完成时间：清障资源到达 + 现场作业
-  const towing = arrive.find((a) => a.type === 'towing');
-  const towingCompletionMin = towing ? towing.arriveMin + TOWING_WORK_MIN : 0;
+  // 清障完成时间：最早到达的清障单元 + 现场作业（多台清障车时以最先到场者计）
+  const towingArrivals = arrive.filter((a) => a.type === 'towing').map((a) => a.arriveMin);
+  const towingCompletionMin = towingArrivals.length
+    ? Math.min(...towingArrivals) + TOWING_WORK_MIN
+    : 0;
 
   // 伤员送达医院时间（取最早一批）
   const transfers = plan.assignments

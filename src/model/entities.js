@@ -88,22 +88,29 @@ export function matchHospitals(scenario, hospitals, linkedIds = []) {
   if (!capable.length) return hospitals.slice(0, 1); // 兜底：无匹配时返回第一家
   const [lng, lat] = [scenario.lng, scenario.lat];
 
+  // 先为每家医院缓存一次直线距离，排序比较时不再反复计算球面距离
+  const withDist = capable.map((h) => ({
+    h,
+    dist: haversineMeters([h.lng, h.lat], [lng, lat]),
+  }));
+
   // 在“可接收”的前提下排序：创伤中心资质优先 → 可用床位多者优先 → 距离升序
   const byCapability = (a, b) => {
-    const ta = a.trauma_center ? 0 : 1;
-    const tb = b.trauma_center ? 0 : 1;
+    const ta = a.h.trauma_center ? 0 : 1;
+    const tb = b.h.trauma_center ? 0 : 1;
     if (ta !== tb) return ta - tb;
-    if ((b.beds || 0) !== (a.beds || 0)) return (b.beds || 0) - (a.beds || 0);
-    return (
-      haversineMeters([a.lng, a.lat], [lng, lat]) -
-      haversineMeters([b.lng, b.lat], [lng, lat])
-    );
+    if ((b.h.beds || 0) !== (a.h.beds || 0)) return (b.h.beds || 0) - (a.h.beds || 0);
+    return a.dist - b.dist;
   };
 
   const linked = linkedIds
-    .map((id) => capable.find((h) => h.id === id))
+    .map((id) => withDist.find((x) => x.h.id === id))
     .filter(Boolean)
-    .sort(byCapability);
-  const rest = capable.filter((h) => !linked.includes(h)).sort(byCapability);
+    .sort(byCapability)
+    .map((x) => x.h);
+  const rest = withDist
+    .filter((x) => !linked.includes(x.h))
+    .sort(byCapability)
+    .map((x) => x.h);
   return [...linked, ...rest];
 }

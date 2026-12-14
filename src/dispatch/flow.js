@@ -13,17 +13,12 @@ import {
   SEVERITY_NAMES,
   PREP_TIME_MIN,
 } from '../model/types.js';
+import { fmtMin } from '../model/utils.js';
 
 /** 某单元自接警起的到达时刻（分钟） */
 function arriveMin(assignment) {
   return (PREP_TIME_MIN[assignment.request.type] || 0) +
     (assignment.route ? assignment.route.duration_s / 60 : 0);
-}
-
-function fmtMin(min) {
-  if (min == null || Number.isNaN(min)) return '—';
-  if (min < 1) return `${Math.round(min * 60)} 秒`;
-  return `${min.toFixed(1)} 分`;
 }
 
 /** 用一条单元指派生成“类型：单元（驻点），预计 X 到场”的可读文本 */
