@@ -5,8 +5,9 @@
  */
 import './styles.css';
 
-import { loadAllData } from './data/dataLoader.js';
+import { loadAllData, saveDataFile } from './data/dataLoader.js';
 import { mapService } from './map/mapAdapter.js';
+import { createResourceEditor } from './view/resourceEditor.js';
 import { runScheduler } from './dispatch/scheduler.js';
 import { buildDispatchFlow } from './dispatch/flow.js';
 import { computeMetrics } from './sim/metrics.js';
@@ -38,6 +39,7 @@ let currentScenario = null;
 let picking = false;
 let dispatchFlow = null; // 当前分阶段调度流程状态 { stages, split, assessment, currentIndex }
 let dispatchDone = false; // 本次调度流程是否已跑完（跑完才允许对比）
+let resourceEditor = null; // 右键资源点编辑器
 
 // ---------- 读取界面控件 ----------
 
@@ -330,6 +332,83 @@ function wireEvents() {
   });
 }
 
+// ---------- 资源点持久化 ----------
+
+/**
+ * 编辑器修改驻点/医院数据后调用：把变更写回 JSON 文件，并重新加载、刷新地图标注。
+ * @param {'resources'|'hospitals'} kind 需要持久化的数据种类
+ */
+async function persistData(kind) {
+  const file = kind === 'resources' ? 'resources.json' : 'hospitals.json';
+  const patch = kind === 'resources' ? { depots: data.depots } : { hospitals: data.hospitals };
+  let message = '资源点已保存到 JSON 文件';
+
+  try {
+    await saveDataFile(file, patch);
+    // 写盘成功后重新加载，确保内存与文件内容一致
+    try {
+      data = await loadAllData();
+    } catch (reloadErr) {
+      console.error(reloadErr);
+      message = '资源点已写入文件，但重新加载失败：' + (reloadErr && reloadErr.message ? reloadErr.message : reloadErr);
+    }
+  } catch (saveErr) {
+    console.error(saveErr);
+    // 例如未通过开发服务器打开（无 /api/data 接口）时，仍用内存数据刷新地图
+    message = '资源点已更新，但写入 JSON 文件失败：' + (saveErr && saveErr.message ? saveErr.message : saveErr);
+  }
+
+  mapService.drawBase(data.depots, data.hospitals);
+  renderDataSummary(data);
+  showToast(message);
+}
+
+/**
+ * 监听地图容器的右键事件：
+ *   - 右键已有资源点标注（驻点/医院）：弹出“查看编辑 / 删除”菜单；
+ *   - 右键空白处：换算经纬度后弹出“新建资源点”菜单。
+ */
+function wireMapContextMenu() {
+  const mapEl = $('map');
+  mapEl.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    if (!data) return;
+
+    // 命中资源点标注（标注内容带 data-kind / data-id）
+    const markerEl =
+      e.target && typeof e.target.closest === 'function'
+        ? e.target.closest('[data-kind]')
+        : null;
+    if (markerEl) {
+      const kind = markerEl.dataset.kind;
+      const id = markerEl.dataset.id;
+      if (kind === 'depot') {
+        const depot = data.depots.find((d) => d.id === id);
+        if (depot) {
+          resourceEditor.openContextMenu({ x: e.clientX, y: e.clientY, target: { kind: 'depot', depot } });
+        }
+      } else if (kind === 'hospital') {
+        const hospital = data.hospitals.find((h) => h.id === id);
+        if (hospital) {
+          resourceEditor.openContextMenu({ x: e.clientX, y: e.clientY, target: { kind: 'hospital', hospital } });
+        }
+      }
+      return;
+    }
+
+    // 空白处：屏幕坐标 -> 经纬度
+    const rect = mapEl.getBoundingClientRect();
+    const lnglat = mapService.screenToLngLat(e.clientX - rect.left, e.clientY - rect.top);
+    if (lnglat) {
+      resourceEditor.openContextMenu({
+        x: e.clientX,
+        y: e.clientY,
+        target: { kind: 'blank', lng: lnglat.lng, lat: lnglat.lat },
+      });
+    }
+  });
+}
+
 // ---------- 初始化 ----------
 
 async function init() {
@@ -354,6 +433,8 @@ async function init() {
 
   if (data && data.scenarios.length) setScenario(data.scenarios[0]);
 
+  resourceEditor = createResourceEditor({ getData: () => data, save: persistData });
+  wireMapContextMenu();
   wireEvents();
 }
 

@@ -470,3 +470,217 @@ body {
   z-index: 2000;
   max-width: 70vw;
 }
+
+/* 右键菜单 */
+.ctx-menu {
+  position: fixed;
+  z-index: 3000;
+  min-width: 168px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(17, 24, 39, 0.14);
+  padding: 4px;
+}
+
+.ctx-menu[hidden] {
+  display: none;
+}
+
+.ctx-menu-item {
+  padding: 9px 14px;
+  font-size: 13px;
+  color: var(--text);
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ctx-menu-item:hover {
+  background: #eef3fb;
+  color: var(--primary-dark);
+}
+
+.ctx-menu-item.danger {
+  color: #e5484d;
+}
+
+.ctx-menu-item.danger:hover {
+  background: #fdecec;
+}
+
+/* 资源点编辑模态框 */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(17, 24, 39, 0.45);
+  z-index: 4000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.modal-overlay[hidden] {
+  display: none;
+}
+
+/* 模态框内的 [hidden] 需压过 .field 等显式 display 规则 */
+.modal [hidden] {
+  display: none !important;
+}
+
+.modal {
+  width: 100%;
+  max-width: 560px;
+  max-height: 86vh;
+  overflow-y: auto;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 16px 48px rgba(17, 24, 39, 0.25);
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.modal-head h3 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--text);
+}
+
+.modal-close {
+  border: none;
+  background: transparent;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--muted);
+  padding: 0 4px;
+}
+
+.modal-close:hover {
+  color: var(--text);
+}
+
+.modal-body {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.modal-foot {
+  display: flex;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border);
+}
+
+.modal-foot .btn {
+  width: auto;
+  min-width: 96px;
+}
+
+.modal .field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.modal .field > span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.modal .field input,
+.modal .field select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--text);
+  background: #fff;
+}
+
+.modal .field input:focus,
+.modal .field select:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.modal .field-row {
+  display: flex;
+  gap: 12px;
+}
+
+.modal .field-row .field {
+  flex: 1;
+}
+
+.modal .field-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.modal .field-check input {
+  width: auto;
+}
+
+.check-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.check-group label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.unit-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.unit-row .unit-name {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.unit-row .unit-equipment {
+  width: 180px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.unit-remove {
+  border: none;
+  background: transparent;
+  color: #e5484d;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+.unit-remove:hover {
+  text-decoration: underline;
+}

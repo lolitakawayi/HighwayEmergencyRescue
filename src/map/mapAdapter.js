@@ -281,7 +281,8 @@ export const mapService = {
       const color = RESOURCE_COLORS[d.type] || '#999999';
       const m = new AMapRef.Marker({
         position: [d.lng, d.lat],
-        content: dotContent(color),
+        // 标注内容带上 data-kind / data-id，供界面层识别“右键命中哪个资源点”
+        content: `<div class="marker-dot" data-kind="depot" data-id="${d.id}" style="background:${color};"></div>`,
         offset: new AMapRef.Pixel(-7, -7),
         title: d.name,
       });
@@ -294,7 +295,7 @@ export const mapService = {
     for (const h of hospitals) {
       const m = new AMapRef.Marker({
         position: [h.lng, h.lat],
-        content: `<div class="marker-hospital">H</div>`,
+        content: `<div class="marker-hospital" data-kind="hospital" data-id="${h.id}">H</div>`,
         offset: new AMapRef.Pixel(-9, -9),
         title: h.name,
       });
@@ -377,6 +378,18 @@ export const mapService = {
       clickHandler = (e) => cb({ lng: e.lnglat.getLng(), lat: e.lnglat.getLat() });
       map.on('click', clickHandler);
     }
+  },
+
+  /**
+   * 把地图容器内的像素坐标换算为经纬度（用于右键空白处新建资源点）。
+   * @param {number} x 相对地图容器左上角的横向像素
+   * @param {number} y 相对地图容器左上角的纵向像素
+   * @returns {{lng:number, lat:number}|null}
+   */
+  screenToLngLat(x, y) {
+    if (!map || !AMapRef) return null;
+    const p = map.containerToLngLat(new AMapRef.Pixel(x, y));
+    return { lng: p.getLng(), lat: p.getLat() };
   },
 
   /**

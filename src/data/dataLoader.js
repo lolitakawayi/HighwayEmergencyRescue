@@ -59,6 +59,32 @@ function validateScenarios(data) {
 }
 
 /**
+ * 把变更写回 JSON 文件（通过开发服务器提供的 /api/data 接口）。
+ * @param {string} file 目标文件名，如 'resources.json' / 'hospitals.json'
+ * @param {object} patch 需要覆盖的顶层字段，如 { depots: [...] } / { hospitals: [...] }
+ */
+export async function saveDataFile(file, patch) {
+  const res = await fetch('/api/data', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ file, patch }),
+  });
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`;
+    try {
+      const r = await res.json();
+      if (r && r.error) msg = r.error;
+    } catch {
+      /* 忽略解析失败，保留默认信息 */
+    }
+    throw new Error('保存失败：' + msg);
+  }
+  const r = await res.json();
+  if (!r || r.ok !== true) throw new Error((r && r.error) || '保存失败');
+  return r;
+}
+
+/**
  * 加载全部数据，返回 { depots, hospitals, scenarios, coordSystem }。
  */
 export async function loadAllData() {
