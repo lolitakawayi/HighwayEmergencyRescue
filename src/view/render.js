@@ -210,14 +210,51 @@ export function renderDispatchSteps(stages, currentIndex) {
 }
 
 export function renderDispatchMessage(stage) {
-  $('dispatch-message').textContent = stage.message;
+  const el = $('dispatch-message');
+
+  // 移除初始提示占位（首次进入阶段时）
+  const placeholder = el.querySelector('.dispatch-message-placeholder');
+  if (placeholder) placeholder.remove();
+
+  // 若已有历史消息，先插入一个向下箭头作为两步之间的连接
+  if (el.querySelector('.dispatch-message-block')) {
+    const arrow = document.createElement('div');
+    arrow.className = 'dispatch-message-arrow';
+    arrow.textContent = '↓';
+    el.appendChild(arrow);
+  }
+
+  // 新信息追加到上一步信息下方（保留历史，便于回顾检查）
+  const block = document.createElement('div');
+  block.className = 'dispatch-message-block';
+
+  const title = document.createElement('div');
+  title.className = 'dispatch-message-title';
+  title.textContent = stage.title;
+
+  const body = document.createElement('div');
+  body.className = 'dispatch-message-body';
+  body.textContent = stage.message;
+
+  block.appendChild(title);
+  block.appendChild(body);
+  el.appendChild(block);
+
+  // 滚动到最新一条
+  el.scrollTop = el.scrollHeight;
+
   $('dispatch-confirm-btn').textContent = stage.confirmText;
   $('dispatch-confirm-btn').disabled = false;
 }
 
 export function resetDispatchConsole() {
   $('dispatch-steps').innerHTML = '';
-  $('dispatch-message').textContent = '点击左侧「运行调度仿真」开始指挥调度。';
+  const el = $('dispatch-message');
+  el.innerHTML = '';
+  const placeholder = document.createElement('div');
+  placeholder.className = 'dispatch-message-placeholder';
+  placeholder.textContent = '点击左侧「运行调度仿真」开始指挥调度。';
+  el.appendChild(placeholder);
   $('dispatch-confirm-btn').textContent = '等待启动';
   $('dispatch-confirm-btn').disabled = true;
 }

@@ -253,7 +253,36 @@ body {
 
 .dispatch-message {
   min-height: 132px;
+  max-height: 360px;
+  overflow-y: auto;
   background: #fbfdff;
+  color: #111827; /* 调度指挥台信息改为深色（接近黑色），更醒目 */
+}
+
+.dispatch-message-placeholder {
+  color: #6b7280;
+}
+
+.dispatch-message-block + .dispatch-message-block {
+  margin-top: 4px;
+}
+
+.dispatch-message-title {
+  font-weight: 600;
+  color: #111827;
+  margin-bottom: 2px;
+}
+
+.dispatch-message-body {
+  color: #111827;
+}
+
+.dispatch-message-arrow {
+  text-align: center;
+  color: #1e6fd9;
+  font-size: 16px;
+  line-height: 1;
+  margin: 8px 0;
 }
 
 #dispatch-confirm-btn {
