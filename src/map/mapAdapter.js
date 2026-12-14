@@ -36,6 +36,10 @@ const baseLayer = []; // 基础标注（驻点、医院）
 const dynamicLayer = []; // 动态标注与路径（事故点、救援路线）
 const routeCache = new Map(); // 路径查询缓存，避免重复请求
 
+// 路线层级控制：点击某条彩色路线后将其置顶显示
+let routeZ = 100; // 路线 zIndex 计数器（起始值高于基础标注，事故点标记另设为更高值）
+let activeRoute = null; // 当前被置顶高亮的路线对 { casing, line }
+
 // ---------------- 内部工具 ----------------
 
 /** 清除某个图层里的全部覆盖物 */
@@ -219,6 +223,7 @@ function drawRoutePolyline(path, color, { dashed = false } = {}) {
     strokeStyle: 'solid',
     lineJoin: 'round',
     lineCap: 'round',
+    zIndex: routeZ++,
   });
   casing.setMap(map);
   dynamicLayer.push(casing);
@@ -231,9 +236,25 @@ function drawRoutePolyline(path, color, { dashed = false } = {}) {
     strokeStyle: dashed ? 'dashed' : 'solid',
     lineJoin: 'round',
     lineCap: 'round',
+    zIndex: routeZ++,
   });
   line.setMap(map);
   dynamicLayer.push(line);
+
+  // 点击某条路线后，把这条路线（描边 + 主线）移到最上层，并略微加粗以便观察
+  const pair = { casing, line };
+  const bringToFront = () => {
+    // 恢复上一条被置顶路线的常规粗细
+    if (activeRoute && activeRoute !== pair) {
+      activeRoute.casing.setOptions({ strokeWeight: 9 });
+      activeRoute.line.setOptions({ strokeWeight: 5 });
+    }
+    pair.casing.setOptions({ strokeWeight: 11, zIndex: ++routeZ });
+    pair.line.setOptions({ strokeWeight: 7, zIndex: ++routeZ });
+    activeRoute = pair;
+  };
+  casing.on('click', bringToFront);
+  line.on('click', bringToFront);
 }
 
 // ---------------- 对外服务 ----------------
@@ -311,6 +332,7 @@ export const mapService = {
    */
   clearDynamic() {
     clearLayer(dynamicLayer);
+    activeRoute = null; // 置顶高亮状态随图层一起清空
   },
 
   /**
@@ -322,12 +344,13 @@ export const mapService = {
     this.clearDynamic();
 
     const s = plan.scenario;
-    // 事故点
+    // 事故点（zIndex 设高，保证路线被置顶时事故点仍清晰可见）
     const accMarker = new AMapRef.Marker({
       position: [s.lng, s.lat],
       content: dotContent(ACCIDENT_COLOR, 18),
       offset: new AMapRef.Pixel(-9, -9),
       title: s.name,
+      zIndex: 10000,
     });
     accMarker.setExtData({ kind: 'accident', name: s.name, typeName: s.type_name, detail: s });
     accMarker.on('click', () => showInfo(accMarker));
