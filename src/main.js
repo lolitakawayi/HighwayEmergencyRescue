@@ -147,7 +147,8 @@ async function runCurrent() {
   showToast('指挥中心受理报警，正在生成调度方案…');
   try {
     // 先生成完整调度计划（先行部队与增援同源，保证最终指标与时序一致），
-    // 再按“接警受理 → 先行部队出动 → 现场评估 → 增援与转运 → 处置完成”逐段呈现。
+    // 再按统一时序框架 P0—P4（接警与初判 → 先期管控与抢通 → 专业处置
+    // → 伤员转运与清障 → 养护恢复与管制解除）逐段呈现。
     const plan = await runScheduler({
       scenario,
       depots: data.depots,

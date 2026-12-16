@@ -1,7 +1,9 @@
 /**
  * 调度流程编排（业务层）。
- * 把原来“一键直接出结果”的单次调度，拆成贴近现实应急指挥的“分阶段推进”：
- *   接警受理 → 先行部队出动 → 现场评估反馈 → 增援与转运 → 处置完成。
+ * 把原来“一键直接出结果”的单次调度，拆成贴近现实应急指挥的“分阶段推进”，
+ * 采用统一时序框架的五阶段主时钟：
+ *   P0 接警与初判 → P1 先期管控与抢通 → P2 现场评估与专业处置
+ *   → P3 增援、伤员转运与清障 → P4 养护恢复与管制解除。
  *
  * 本模块只负责“把一份完整调度计划拆成可交互的阶段，并生成每阶段的指挥文案”，
  * 不直接访问地图服务；真正的路径计算仍由 scheduler / mapAdapter 完成。
@@ -105,7 +107,7 @@ export function buildStages(scenario, plan, split, assessment) {
   const stages = [];
 
   stages.push({
-    title: '接警受理',
+    title: 'P0 接警与初判',
     message: [
       `已接到报警：${scenario.name}`,
       `位置：${scenario.highway} ${scenario.stake || ''}${scenario.tunnel_bridge ? '（隧道/桥梁）' : ''}`,
@@ -114,17 +116,19 @@ export function buildStages(scenario, plan, split, assessment) {
         ? ['通行提示：前往现场需经过桥梁/隧道，已增派桥隧两端交通管制与机电保障，通行耗时相应增加。']
         : []),
       '指挥中心已受理，将先行派出交巡警与少量救援力量到场评估、控制现场。',
+      '阶段目标：定位、定性、定级并启动响应；结束标志：首轮资源派出指令下达。',
     ].join('\n'),
     confirmText: '确认受理，派出先行部队',
     mapMode: 'accident',
   });
 
   stages.push({
-    title: '先行部队出动',
+    title: 'P1 先期管控与抢通',
     message: [
       '先行部队已出动（先期处置，控制现场）：',
       vanguardLines || '· 无可用先行部队',
       '交巡警到场后将立即实施交通管制、划定警戒区，并评估现场情况。',
+      '阶段目标：交巡警到场管制并抢通至少一个车道；结束标志：单车道恢复通行或单道双通。',
     ].join('\n'),
     confirmText: '先行部队已到达，查看现场评估',
     mapMode: 'vanguard',
@@ -154,8 +158,9 @@ export function buildStages(scenario, plan, split, assessment) {
     assess.push(`资源缺口：${assessment.unmet.map((a) => a.request.label).join('、')} 暂无可用资源。`);
   }
 
+  assess.push('阶段目标：消防、医疗、专业处置按需作业；结束标志：明火消除、泄漏控制或被困人员救出。');
   stages.push({
-    title: '现场评估反馈',
+    title: 'P2 现场评估与专业处置',
     message: assess.join('\n'),
     confirmText: '总部已收到，批准增援与转运',
     mapMode: 'vanguard',
@@ -170,12 +175,13 @@ export function buildStages(scenario, plan, split, assessment) {
     }
   }
   stages.push({
-    title: '增援与转运',
+    title: 'P3 增援、伤员转运与清障',
     message: [
       '增援部队已出动：',
       ...(reinfLines.length ? reinfLines : ['· 无需额外增援']),
       ...(transferLines.length ? ['伤员转运：', ...transferLines] : []),
       '各单元正沿规划路线赶赴现场并开展处置。',
+      '阶段目标：伤员送医、拖车或吊车清撤；结束标志：伤员离场、事故车清撤。',
     ].join('\n'),
     confirmText: '确认增援到位，进入处置完成',
     mapMode: 'full',
@@ -186,8 +192,9 @@ export function buildStages(scenario, plan, split, assessment) {
   if (scenario.type === 'hazmat') done.push('· 危化品处置与路面洗消完成，环境监测达标。');
   if (scenario.type === 'tunnel_bridge') done.push('· 隧道/桥梁结构排查完成，确认现场安全。');
   done.push('· 交通管制解除，恢复通行。');
+  done.push('阶段目标：路面清理、设施确认、恢复通行；结束标志：交通全面恢复。');
   stages.push({
-    title: '处置完成',
+    title: 'P4 养护恢复与管制解除',
     message: ['处置完成：', ...done, '本次调度流程执行完毕，可查看调度指标与对比分析。'].join('\n'),
     confirmText: '完成调度，生成调度结果',
     mapMode: 'full',

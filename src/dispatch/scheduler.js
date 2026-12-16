@@ -10,6 +10,13 @@ import { selectUnits } from './unitSelector.js';
 import { matchHospitals } from '../model/entities.js';
 import { mapService } from '../map/mapAdapter.js';
 import { PREP_TIME_MIN } from '../model/types.js';
+import {
+  DETOUR_KM,
+  DETOUR_SPEED_KMH,
+  TUNNEL_BRIDGE_DELAY_MIN,
+  TUNNEL_BRIDGE_EXTRA_KM,
+  CONTROL_SETUP_MIN,
+} from '../model/config.js';
 
 /** 在若干备选方案中按策略挑出最优的一条（自研择优，替代依赖地图自带排序） */
 function pickBest(alternatives, policy) {
@@ -45,24 +52,10 @@ async function runWithConcurrency(tasks, limit = 3) {
   return results;
 }
 
-// 交通管制绕行示意参数：绕行点偏离事故点约 2~3 公里，去程加回程合计多绕约
-// 5 公里，按救援车辆在高速上的平均速度 40 km/h 估算，约增加 8 分钟绕行耗时。
-const DETOUR_KM = 5;
-const DETOUR_SPEED_KMH = 40;
-
-/** 估算交通管制绕行的额外耗时（分钟） */
+/** 估算交通管制绕行的额外耗时（分钟）——参数见 config.js */
 function estimateControlDelayMin() {
   return Math.round((DETOUR_KM / DETOUR_SPEED_KMH) * 60);
 }
-
-// 桥隧路段通行影响参数：救援车辆经过桥梁/隧道时，受限高限宽、单洞交替通行、
-// 隧道内限速、桥面横风减速等影响，等效增加通行时间与绕行距离。
-const TUNNEL_BRIDGE_DELAY_MIN = 4;
-const TUNNEL_BRIDGE_EXTRA_KM = 3;
-
-// 交巡警到场后完成交通管制、打开“允许进入作业区”开关所需的时间（分钟）。
-// 与 timeline.js 中“交巡警开始实施交通管制”的时间口径保持一致。
-const CONTROL_SETUP_MIN = 1;
 
 /** 计算交巡警最早到达时刻（分钟）；无可用交巡警资源时返回 -1 */
 function earliestTrafficArrivalMin(assignments) {

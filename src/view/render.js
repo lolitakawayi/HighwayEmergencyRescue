@@ -104,13 +104,19 @@ export function renderScenarioInfo(scenario) {
 export function renderMetrics(metrics) {
   const cards = [
     { label: '关键资源到达时间', value: fmtMin(metrics.keyArrivalMin) },
+    { label: '抢通完成时间', value: fmtMin(metrics.laneOpenMin) },
     { label: '清障完成时间', value: fmtMin(metrics.towingCompletionMin) },
     { label: '伤员最早送达', value: fmtMin(metrics.firstHospitalMin) },
+    { label: '黄金1小时', value: metrics.goldenHourMet == null ? '—' : metrics.goldenHourMet ? '达标' : '超时', small: true },
+    { label: '全面恢复时间', value: fmtMin(metrics.restoreMin) },
+    { label: '管制持续时间', value: fmtMin(metrics.controlDurationMin) },
     { label: '总救援时长', value: fmtMin(metrics.totalMin) },
     { label: '派出单元数', value: `${metrics.dispatched} 个` },
     { label: '资源占用成本', value: `${metrics.cost}` },
     { label: '最大管制延误', value: fmtMin(metrics.controlDelayMin) },
     { label: '桥隧通行延误', value: fmtMin(metrics.tunnelBridgeDelayMin) },
+    { label: '超时预警', value: `${metrics.timeoutWarnings} 次` },
+    { label: '航空救援', value: metrics.aviationTriggered ? '已触发' : '未触发', small: true },
     { label: '未满足需求', value: `${metrics.unmet}` },
     { label: '路径数据来源', value: metrics.mapSource === 'live' ? '实时' : '估算', small: true },
   ];
@@ -125,14 +131,6 @@ export function renderMetrics(metrics) {
 
 // ---------- 时序推演 ----------
 
-const KIND_CLASS = {
-  info: '',
-  depart: '',
-  arrive: 'key',
-  transfer: '',
-  error: '',
-};
-
 export function renderTimeline(events) {
   const el = $('timeline');
   if (!events || !events.length) {
@@ -141,9 +139,13 @@ export function renderTimeline(events) {
   }
   el.innerHTML = events
     .map((e) => {
-      const cls = (e.kind === 'arrive' && e.key ? ' key' : '') + (e.kind === 'error' ? ' key' : '');
+      const cls = [];
+      if ((e.kind === 'arrive' && e.key) || e.kind === 'error') cls.push('key');
+      if (e.kind === 'done') cls.push('done');
+      if (e.kind === 'warn') cls.push('warn');
       const timeText = e.timeMin < 0 ? '—' : fmtMin(e.timeMin);
-      return `<div class="tl-event${cls}"><span class="tl-time">${timeText}</span>${escapeHtml(e.label)}</div>`;
+      const phase = e.phase ? `<span class="tl-phase">${e.phase}</span>` : '';
+      return `<div class="tl-event${cls.length ? ' ' + cls.join(' ') : ''}"><span class="tl-time">${timeText}</span>${phase}${escapeHtml(e.label)}</div>`;
     })
     .join('');
 }

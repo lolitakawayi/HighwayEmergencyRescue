@@ -372,6 +372,39 @@ body {
   background: var(--accent);
 }
 
+/* 时序阶段标签（P0—P4） */
+.tl-event .tl-phase {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--primary);
+  border-radius: 3px;
+  vertical-align: 1px;
+}
+
+/* 作业完成（里程碑）事件 */
+.tl-event.done {
+  border-color: #2f9e6e;
+  background: #f0faf4;
+}
+
+.tl-event.done::before {
+  background: #2f9e6e;
+}
+
+/* 超时预警事件 */
+.tl-event.warn {
+  border-color: #e5484d;
+  background: #fdf1f1;
+}
+
+.tl-event.warn::before {
+  background: #e5484d;
+}
+
 /* 资源派出明细 */
 .assignments {
   font-size: 12px;
