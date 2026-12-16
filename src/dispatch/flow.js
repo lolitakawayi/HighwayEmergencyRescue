@@ -47,7 +47,10 @@ export function splitVanguard(plan) {
   };
   pushFirst('traffic'); // 交巡警最先到场，实施交通管制、控制现场
   if (plan.scenario.injured > 0) pushFirst('medical'); // 有伤员时先派少量救护车
-  pushFirst('fire'); // 涉及起火/危化/隧道时先派少量消防评估
+  // 只有事故本身涉及起火/危化/隧道时，消防才作为先行部队；否则即便调度员在
+  // P2 阶段临时加派消防，也归入“增援部队”于 P3 展示，避免先行部队口径被改写。
+  const needsFire = ['fire_trapped', 'hazmat', 'tunnel_bridge'].includes(plan.scenario.type);
+  if (needsFire) pushFirst('fire');
 
   const vSet = new Set(vanguard);
   const reinforcement = plan.assignments.filter((a) => a.depot && !vSet.has(a));
@@ -159,10 +162,11 @@ export function buildStages(scenario, plan, split, assessment) {
   }
 
   assess.push('阶段目标：消防、医疗、专业处置按需作业；结束标志：明火消除、泄漏控制或被困人员救出。');
+  assess.push('调度员决策：可在下方「调度决策调整」面板增派/撤减资源、指定转运医院（红色为处置下限，不可再减）。');
   stages.push({
     title: 'P2 现场评估与专业处置',
     message: assess.join('\n'),
-    confirmText: '总部已收到，批准增援与转运',
+    confirmText: '确认决策，派出增援与转运',
     mapMode: 'vanguard',
   });
 

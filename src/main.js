@@ -10,6 +10,8 @@ import { mapService } from './map/mapAdapter.js';
 import { createResourceEditor } from './view/resourceEditor.js';
 import { runScheduler } from './dispatch/scheduler.js';
 import { buildDispatchFlow } from './dispatch/flow.js';
+import { buildRequests } from './dispatch/requirement.js';
+import { createDecisionEditor } from './view/decisionEditor.js';
 import { computeMetrics } from './sim/metrics.js';
 import { buildTimeline } from './sim/timeline.js';
 import { buildRandomScenario, buildScenarioFromPoint } from './model/entities.js';
@@ -40,6 +42,7 @@ let picking = false;
 let dispatchFlow = null; // 当前分阶段调度流程状态 { stages, split, assessment, currentIndex }
 let dispatchDone = false; // 本次调度流程是否已跑完（跑完才允许对比）
 let resourceEditor = null; // 右键资源点编辑器
+let decisionEditor = null; // P2 阶段调度决策面板
 let viaTunnelBridgeChoice = false; // 用户上一次对“经过桥梁/隧道”的自主选择（解锁后恢复）
 
 // ---------- 读取界面控件 ----------
@@ -124,6 +127,7 @@ function setScenario(scenario, { syncControls = true } = {}) {
   // 切换场景后重置调度流程与对比入口：必须先完整跑完一次调度才能对比
   dispatchFlow = null;
   dispatchDone = false;
+  if (decisionEditor) decisionEditor.hide();
   resetDispatchConsole();
   $('run-btn').disabled = false;
   $('compare-btn').disabled = true;
@@ -143,6 +147,7 @@ async function runCurrent() {
   $('compare-btn').disabled = true;
   $('compare-btn').title = '调度进行中，完成后可对比';
   dispatchDone = false;
+  if (decisionEditor) decisionEditor.hide();
   resetDispatchConsole();
   showToast('指挥中心受理报警，正在生成调度方案…');
   try {
@@ -178,6 +183,13 @@ function enterDispatchStage(index) {
   renderDispatchSteps(flow.stages, index);
   renderDispatchMessage(stage);
   renderStageMap(stage);
+
+  // P2 现场评估与专业处置：开放调度决策面板，供调度员调整资源与转运医院
+  if (index === 2 && decisionEditor) {
+    decisionEditor.render(flow.plan);
+  } else if (decisionEditor) {
+    decisionEditor.hide();
+  }
 }
 
 /** 依据阶段的地图模式绘制相应图层（事故点/先行部队/完整计划） */
@@ -208,9 +220,54 @@ function onDispatchConfirm() {
   if (!flow) return;
   const next = flow.currentIndex + 1;
   if (next < flow.stages.length) {
+    // P2 阶段：先按调度员调整后的决策重新调度，再进入 P3 增援与转运
+    if (flow.currentIndex === 2) {
+      applyDecisionsAndAdvance();
+      return;
+    }
     enterDispatchStage(next);
   } else {
     finishDispatch();
+  }
+}
+
+/**
+ * P2 阶段确认：读取决策面板中调度员调整后的资源数量与转运医院，
+ * 基于自定义需求重新执行单元匹配、路径计算与转运分配，并进入 P3。
+ * 重新调度会真正改变后续增援、转运、清障等阶段的内容与最终指标。
+ */
+async function applyDecisionsAndAdvance() {
+  const flow = dispatchFlow;
+  if (!flow || !decisionEditor) return;
+
+  const { counts, transferOverrides } = decisionEditor.getDecisions();
+  const scenario = flow.plan.scenario;
+  const requirements = buildRequests(scenario, counts);
+  const btn = $('dispatch-confirm-btn');
+  btn.disabled = true;
+  showToast('正在按调整后的决策重新生成调度方案…');
+
+  try {
+    const plan = await runScheduler({
+      scenario,
+      depots: data.depots,
+      hospitals: data.hospitals,
+      algorithm: flow.plan.algorithm,
+      routePolicy: flow.plan.routePolicy,
+      goal: flow.plan.goal,
+      control: flow.plan.control,
+      requirements,
+      transferOverrides,
+    });
+    decisionEditor.hide();
+    // 以新的调度计划重建流程描述（后续阶段的指挥文案、地图与指标随之更新）
+    dispatchFlow = buildDispatchFlow(scenario, plan);
+    dispatchFlow.currentIndex = 2;
+    enterDispatchStage(3);
+  } catch (e) {
+    console.error(e);
+    btn.disabled = false;
+    showToast('决策应用失败：' + (e && e.message ? e.message : e));
   }
 }
 
@@ -465,6 +522,7 @@ async function init() {
   if (data && data.scenarios.length) setScenario(data.scenarios[0]);
 
   resourceEditor = createResourceEditor({ getData: () => data, save: persistData });
+  decisionEditor = createDecisionEditor({ getData: () => data });
   wireMapContextMenu();
   wireEvents();
 }

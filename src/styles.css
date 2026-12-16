@@ -289,6 +289,158 @@ body {
   margin-top: 8px;
 }
 
+/* 调度决策面板（P2 阶段：增删改资源、指定转运医院） */
+.decision-panel {
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fbfdff;
+  overflow: hidden;
+}
+
+.decision-head {
+  padding: 7px 10px;
+  font-weight: 600;
+  font-size: 13px;
+  color: #fff;
+  background: linear-gradient(90deg, #1e6fd9, #2f86eb);
+}
+
+.decision-hint {
+  padding: 6px 10px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #6b7280;
+  background: #fff7e6;
+  border-bottom: 1px solid #f3e2b8;
+}
+
+.decision-rows {
+  padding: 4px 6px;
+}
+
+.decision-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border-bottom: 1px dashed #eef1f5;
+}
+
+.decision-row:last-child {
+  border-bottom: none;
+}
+
+.decision-type {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #1f2937;
+  white-space: nowrap;
+}
+
+.decision-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.decision-control {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.decision-btn {
+  width: 22px;
+  height: 22px;
+  line-height: 1;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+  color: #1f2937;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.decision-btn:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.decision-btn:disabled {
+  color: #c4cbd4;
+  background: #f6f8fa;
+  cursor: not-allowed;
+}
+
+.decision-count {
+  min-width: 20px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 13px;
+  color: #1f2937;
+}
+
+.decision-count.over {
+  color: var(--danger);
+}
+
+.decision-meta {
+  width: 96px;
+  text-align: right;
+  font-size: 11px;
+  color: #9aa3ad;
+  white-space: nowrap;
+}
+
+.decision-transfers {
+  padding: 6px 10px 10px;
+  border-top: 1px solid var(--border);
+  background: #f8fafc;
+}
+
+.decision-subtitle {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1f2937;
+  margin-bottom: 6px;
+}
+
+.decision-transfer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+  font-size: 12px;
+  color: #374151;
+}
+
+.decision-transfer:last-child {
+  margin-bottom: 0;
+}
+
+.decision-transfer-unit {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.decision-transfer select {
+  max-width: 170px;
+  padding: 3px 6px;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+  color: #1f2937;
+}
+
 /* 指标卡片 */
 .metrics-grid {
   display: grid;

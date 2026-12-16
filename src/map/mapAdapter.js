@@ -393,6 +393,9 @@ export const mapService = {
     const viaTunnelBridge = !!s.via_tunnel_bridge;
 
     for (const a of plan.assignments) {
+      // 调度员可把资源增派到超过驻点可用数量，此时该需求无匹配单元（depot 为空），
+      // 跳过绘制，避免访问空坐标导致整幅地图渲染失败。
+      if (!a.depot) continue;
       const color = RESOURCE_COLORS[a.request.type] || '#999999';
       fitPoints.push([a.depot.lng, a.depot.lat]);
 

@@ -133,6 +133,12 @@
           <h2>调度指挥台</h2>
           <div id="dispatch-steps" class="dispatch-steps"></div>
           <div id="dispatch-message" class="info-box dispatch-message">点击左侧「运行调度仿真」开始指挥调度。</div>
+          <div id="decision-panel" class="decision-panel" hidden>
+            <div class="decision-head">调度决策调整</div>
+            <div class="decision-hint">调度员可增派/撤减救援资源、指定转运医院；红色数字为处置下限，不可再减。</div>
+            <div class="decision-rows"></div>
+            <div class="decision-transfers"></div>
+          </div>
           <button id="dispatch-confirm-btn" class="btn btn-primary" disabled>等待启动</button>
         </section>
 

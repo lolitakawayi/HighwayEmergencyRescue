@@ -112,6 +112,8 @@ function allocateTransfers(medicalAssignments, hospitalCandidates, injured) {
  * @param {'time'|'distance'|'highway'|'congestion'} p.routePolicy 路线策略
  * @param {'keyArrival'|'towingCompletion'|'cost'} p.goal 调度目标
  * @param {boolean} p.control 是否启用交通管制绕行影响
+ * @param {Array} [p.requirements] 自定义救援需求（决策面板产出，覆盖默认派生）
+ * @param {Record<string,string>} [p.transferOverrides] 救护车→医院 手动指定映射
  */
 export async function runScheduler({
   scenario,
@@ -121,8 +123,11 @@ export async function runScheduler({
   routePolicy = 'time',
   goal = 'keyArrival',
   control = true,
+  requirements = null,
+  transferOverrides = null,
 }) {
-  const requests = deriveRequirements(scenario, goal);
+  // 事故类型/严重程度/桥隧/并发 → 救援需求；P2 阶段调度员手动调整后以自定义需求为准
+  const requests = requirements || deriveRequirements(scenario, goal);
   const assignments = selectUnits(depots, requests, algorithm, goal, scenario);
 
   // 医疗资源关联医院候选（按可接收伤情与距离排序）
@@ -197,6 +202,20 @@ export async function runScheduler({
         a.entryWaitMin = Math.round(waitMin * 10) / 10;
         a.route.duration_s += waitMin * 60;
       }
+    }
+  }
+
+  // 调度员手动指定的伤员转运医院（P2 决策面板产出）：覆盖默认床位分流结果。
+  // 指定医院的转运路线与到达路线相互独立，不受“管制等待”影响（转运由现场出发）。
+  if (transferOverrides && typeof transferOverrides === 'object') {
+    for (const a of assignments) {
+      if (!a.depot || a.request.type !== 'medical') continue;
+      const hid = transferOverrides[a.unit.id];
+      if (!hid) continue;
+      const hosp = hospitals.find((h) => h.id === hid);
+      if (!hosp) continue;
+      const trRes = await mapService.queryRoutes(accident, [hosp.lng, hosp.lat], { policy: routePolicy });
+      a.transfer = { hospital: hosp, route: pickBest(trRes.alternatives, routePolicy), routeSource: trRes.source };
     }
   }
 
